@@ -5,7 +5,7 @@ import { groupBlocks, designColours } from '../utils/layers';
 import { listGroups } from '../utils/groups';
 import { loadSlotCoverage, getSlotCoverage } from '../utils/slotCoverage';
 import { isShapeBlock } from '../utils/blockColours';
-import { EyeIcon, LockIcon, PinIcon, ChevronIcon } from '../shell/icons';
+import { EyeIcon, LockIcon, PinIcon, ChevronIcon, GroupIcon } from '../shell/icons';
 import { Segmented } from './controls';
 import { SWATCH_MIME, COLOUR_MIME } from './panelUtils';
 import { colourName as describeColour } from '../utils/colourNames';
@@ -94,11 +94,7 @@ function GroupsSection({ blocks, selectedIds, layerActions }) {
             title="Click to select · double-click to rename"
           >
             <span className={styles.layerGroupIcon} aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.2">
-                <rect x="1.5" y="1.5" width="11" height="11" rx="1" strokeDasharray="2 1.5" />
-                <rect x="4" y="4" width="3" height="3" fill="currentColor" stroke="none" />
-                <rect x="7.5" y="7" width="3" height="3" fill="currentColor" stroke="none" />
-              </svg>
+              <GroupIcon size={14} />
             </span>
             {editing === g.id ? (
               <input className={styles.layerRename} defaultValue={g.name} autoFocus spellCheck={false}
@@ -426,7 +422,7 @@ export function LineworkLayersPanel() {
       <div key={key} className={styles.layerGroup}>
         <div
           className={`${styles.layerRow} ${styles.layerGroupRow} ${sel ? styles.layerRowSelected : ''}`}
-          style={editing ? { boxShadow: 'inset 3px 0 0 var(--chrome-accent, #7b61ff)' } : undefined}
+          style={editing ? { boxShadow: 'inset 3px 0 0 var(--chrome-accent, #4d34d3)' } : undefined}
           onMouseEnter={() => layerActions.highlight(new Set(blocks.map(b => b.id)))}
           onClick={e => {
             // Ctrl/Shift+click: edit this plate together with the others picked.

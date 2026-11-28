@@ -32,7 +32,7 @@ export const COLOUR_MIME = 'application/x-mps-colour';
 
 // Neutral-grey thumbnail of a library shape, cached per asset.
 const THUMB_PALETTE = ['#e4e4e7', '#d4d4d8', '#a1a1aa', '#71717a', '#52525b', '#3f3f46'];
-const THUMB_BG = ['#27272a'];
+const THUMB_BG = ['#24232a'];
 
 // Thumbnails are the same for every document, so build each once.
 const thumbCache = new Map();

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import styles from './Shell.module.css';
+import { BrandMark } from './icons';
 
 // Illustrator-style menu bar. `menus` is [{ label, items }] where each item
 // is { label, shortcut?, onClick, disabled?, checked? } | 'separator' | { heading }.
@@ -23,7 +24,7 @@ export function MenuBar({ menus }) {
   return (
     <nav className={styles.menuBar} ref={barRef}>
       <div className={styles.brand}>
-        <span className={styles.brandDot} />
+        <BrandMark size={15} className={styles.brandMark} />
         Pattern Studio
       </div>
       {menus.map((menu, i) => (

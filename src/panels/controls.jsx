@@ -10,6 +10,7 @@ import { SeedHistoryButton } from './SeedHistory';
 import styles from './Panel.module.css';
 
 
+import { ChevronIcon, InfoIcon } from '../shell/icons';
 // Whole-number field: type a value (or a sum: 12*3, *2), drag the value (or
 // the row's label) sideways to scrub it, or step with − / + or ↑ ↓ (Shift: 10). `validValues` limits it to a
 // sorted list (e.g. column counts that divide the artboard evenly).
@@ -140,9 +141,7 @@ export function Section({ id, title, info, defaultOpen = true, children }) {
       <div className={styles.subSectionHeader}>
         <button type="button" className={styles.subSectionToggle} aria-expanded={!collapsed}
           onClick={() => updateDockGroup(key, { collapsed: !collapsed })}>
-          <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" style={{ transform: collapsed ? 'rotate(-90deg)' : 'none' }}>
-            <path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.5" />
-          </svg>
+          <ChevronIcon open={!collapsed} size={9} />
           {title}
         </button>
         {info && <InfoTip text={info} />}
@@ -158,10 +157,7 @@ export function Section({ id, title, info, defaultOpen = true, children }) {
 export function InfoTip({ text }) {
   return (
     <span className={styles.infoTip} title={text} aria-label={text} role="img" tabIndex={0}>
-      <svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-        <circle cx="10" cy="10" r="7.5" />
-        <path d="M10 9v5M10 6.2v.1" strokeLinecap="round" />
-      </svg>
+      <InfoIcon size={12} />
     </span>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { commandContext, menuItem } from './commands';
 import styles from './PanelMenu.module.css';
 
+import { MenuIcon } from './icons';
 // A panel's ☰ menu: its own commands, then Reset Panel Layout.
 // `up` opens the list above the button; `withReset: false` leaves off the
 // Reset Panels item (for menus that aren't a panel's own); `children`
@@ -27,9 +28,7 @@ export function PanelMenu({ panel, up = false, withReset = true, className, chil
       <button className={className ?? styles.menuBtn} onClick={() => setOpen(o => !o)} title={`${panel.title} options`}
         aria-haspopup="menu" aria-expanded={open}>
         {children ?? (
-          <svg width="12" height="10" viewBox="0 0 12 10" aria-hidden="true">
-            <path d="M1 1.5h10M1 5h10M1 8.5h10" stroke="currentColor" strokeWidth="1.4" />
-          </svg>
+          <MenuIcon size={13} />
         )}
       </button>
       {open && (

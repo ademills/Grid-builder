@@ -162,26 +162,26 @@ export const PlacedBlocks = memo(function PlacedBlocks({
       )}
       <g pointerEvents="none" data-noexport="true">
         {groupBoxes.map(g => (
-          <rect key={g.id} x={g.x} y={g.y} width={g.w} height={g.h} fill="none" stroke="#7c3aed"
+          <rect key={g.id} x={g.x} y={g.y} width={g.w} height={g.h} fill="none" stroke="#4d34d3"
             strokeWidth={1.25} strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />
         ))}
         {marked.map(({ block, box: { x, y, w, h } }) => (
           <g key={block.id}>
             {selectedIds?.has(block.id) && block.type === 'vector' && (
               <path d={block.d} transform={vectorTransform(block, { x, y, w, h })}
-                fill="rgba(124,58,237,0.12)" stroke="#7c3aed" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
+                fill="rgba(77,52,211,0.12)" stroke="#4d34d3" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
             )}
             {selectedIds?.has(block.id) && block.type !== 'vector' && (
               <rect x={x} y={y} width={w} height={h}
-                fill="rgba(124,58,237,0.07)" stroke="#7c3aed" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
+                fill="rgba(77,52,211,0.07)" stroke="#4d34d3" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
             )}
             {highlightIds?.has(block.id) && !selectedIds?.has(block.id) && block.type === 'vector' && (
               <path d={block.d} transform={vectorTransform(block, { x, y, w, h })}
-                fill="none" stroke="#7b61ff" strokeWidth={1.5} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+                fill="none" stroke="#4d34d3" strokeWidth={1.5} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
             )}
             {highlightIds?.has(block.id) && !selectedIds?.has(block.id) && block.type !== 'vector' && (
               <rect x={x} y={y} width={w} height={h}
-                fill="none" stroke="#7b61ff" strokeWidth={1.5} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+                fill="none" stroke="#4d34d3" strokeWidth={1.5} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
             )}
             {block.colorLocked && (
               <text x={x + w - badge * 0.4} y={y + badge * 0.4} fontSize={badge} textAnchor="end"

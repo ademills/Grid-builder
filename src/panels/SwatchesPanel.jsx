@@ -370,7 +370,7 @@ export function SwatchesPanel() {
             <InfoTip text="Drag a swatch onto a Layers group to recolour it" />
           </div>
           <button className={styles.addQuickBtn} title="New swatch"
-            onClick={() => { const s = newSwatch(selectedSwatch?.hex ?? '#7b61ff'); setShapeColors(prev => [...prev, s]); setSelected({ list: 'shape', id: s.id }); }}>+</button>
+            onClick={() => { const s = newSwatch(selectedSwatch?.hex ?? '#4d34d3'); setShapeColors(prev => [...prev, s]); setSelected({ list: 'shape', id: s.id }); }}>+</button>
           <button className={styles.addQuickBtn} title="Save document swatches as a library"
             onClick={() => { const name = prompt('Library name', paletteKey || 'My swatches'); if (name) { addLibrary(name, docLibrary().swatches); showToast(`Saved library “${name}”`); } }}>Save</button>
         </div>

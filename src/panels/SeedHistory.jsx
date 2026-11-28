@@ -3,6 +3,7 @@ import { useSeedHistory, restoreSeeds } from '../shell/seedHistory';
 import { useAnchoredPopover } from './anchoredPopover';
 import styles from './SeedHistory.module.css';
 
+import { HistoryIcon } from '../shell/icons';
 const NONE = [];
 
 function ago(ts) {
@@ -24,9 +25,7 @@ export function SeedHistoryButton({ className }) {
     <>
       <button ref={anchor} className={className} onClick={toggle} disabled={!past}
         title={past ? 'Recent designs' : 'Recent designs appear here as you change the seed'}>
-        <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v2.2h2.2M8 5v3.2l2.2 1.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <HistoryIcon size={13} />
       </button>
       {portal(
         <div className={styles.history}>

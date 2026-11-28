@@ -26,9 +26,8 @@
   min-width: 230px;
   padding: 4px 0;
   background: var(--chrome-bg-raised);
-  border: 1px solid var(--chrome-border);
-  border-radius: 6px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  border: 1px solid var(--chrome-line-strong);
+  border-radius: var(--r-sm);
 }
 
 .panelMenuUp {

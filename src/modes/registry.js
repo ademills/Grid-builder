@@ -54,7 +54,7 @@ export const MODE_REGISTRY = {
     label: 'Grid Pattern',
     tagline: 'Pack and colour SVG shapes on a grid',
     description: 'Fill a grid from the shape library, then colour it with palettes, gradients, images and generative fills.',
-    accent: '#7b61ff',
+    accent: '#4d34d3', // brand violet (every mode)
     mark: GridModeMark,
     tools: ['select', 'lasso', 'move', 'wand', '|', 'stamp', 'eraser', 'rotate', 'reflect', '|', 'bucket', 'eyedropper', '|', 'hand', 'zoom'],
     dock: [
@@ -85,8 +85,7 @@ export const MODE_REGISTRY = {
     label: 'Meander',
     tagline: 'Generate knot and key patterns',
     description: 'Seeded meander walker with symmetry, word-seeded designs, image-sampled colour and seamless tiling.',
-    accent: '#e0a33a',
-    onAccent: '#1f1608', // white is too faint on the amber
+    accent: '#4d34d3', // brand violet (every mode)
     mark: MeanderModeMark,
     tools: ['select', 'lasso', 'wand', '|', 'build', '|', 'bucket', 'eyedropper', '|', 'hand', 'zoom'],
     dock: [
@@ -114,7 +113,7 @@ MODE_REGISTRY.linework = {
   label: 'Linework',
   tagline: 'Generate monoline geometric and circuit art',
   description: 'Greek-key spirals, nested triangles, hatching and parallel circuit routing, with symmetry, diamond grids and stacked plates.',
-  accent: '#2f8fe3',
+  accent: '#4d34d3', // brand violet (every mode)
   mark: LineworkModeMark,
   tools: ['select', 'lasso', 'move', 'wand', '|', 'build', 'weave', 'rotate', 'reflect', 'shapeBuilder', '|', 'bucket', 'eyedropper', '|', 'hand', 'zoom'],
   dock: [

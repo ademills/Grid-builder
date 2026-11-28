@@ -6,7 +6,7 @@ import { FILLS, FILLS_BY_ID } from '../modes/gridBuilder/fills';
 import { PanelMenu } from './PanelMenu';
 import {
   DiceIcon, CloseIcon, LayersIcon, HistoryIcon, InfoIcon, LayoutsIcon, SwatchesIcon, PaletteIcon,
-  ShapesIcon, EffectsIcon, ImageIcon,
+  ShapesIcon, EffectsIcon, ImageIcon, ChevronIcon,
 } from './icons';
 import styles from './Inspector.module.css';
 
@@ -46,10 +46,7 @@ function Section({ panel }) {
       <header className={styles.sectionHeader}>
         <button className={styles.sectionToggle} onClick={() => updateDockGroup(key, { collapsed: !collapsed })}
           aria-expanded={!collapsed}>
-          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"
-            style={{ transform: collapsed ? 'rotate(-90deg)' : 'none' }}>
-            <path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.5" />
-          </svg>
+          <ChevronIcon open={!collapsed} />
           {panel.title}
         </button>
         {!collapsed && <PanelMenu panel={panel} />}

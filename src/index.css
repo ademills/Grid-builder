@@ -2,26 +2,56 @@
   box-sizing: border-box;
 }
 
-/* Workspace chrome tokens (menu bar, tabs, tool bar, status bar, home).
-   Modelled on Illustrator's dark interface. */
+/* ── Brand type: Mg¹² for everything, IBM Plex Serif Bold Italic for asides ── */
+@font-face { font-family: 'Mg12'; src: url('./assets/fonts/Mg12-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Mg12'; src: url('./assets/fonts/Mg12-RegularItalic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Mg12'; src: url('./assets/fonts/Mg12-Medium.woff2') format('woff2'); font-weight: 500 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Mg12'; src: url('./assets/fonts/Mg12-Bold.woff2') format('woff2'); font-weight: 700 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'IBM Plex Serif'; src: url('./assets/fonts/IBMPlexSerif-BoldItalic.woff2') format('woff2'); font-weight: 700; font-style: italic; font-display: swap; }
+
+/* Workspace chrome tokens, in the Ade Mills brand: ink #141318, paper #ECECEC,
+   violet #4D34D3 for fills, cyan #ADEEEE for highlights on dark. 12px corners,
+   pill buttons, no drop shadows (popovers are separated by a hairline instead). */
 :root {
-  --chrome-bg: #323232;
-  --chrome-bg-raised: #3c3c3c;
-  --chrome-bg-sunken: #262626;
-  --chrome-bg-hover: #464646;
-  --chrome-border: #1c1c1c;
-  --chrome-text: #d9d9d9;
-  /* Dim ≈ 6:1 and faint ≈ 4.5:1 against --chrome-bg, so secondary text stays readable. */
-  --chrome-text-dim: #ababab;
-  --chrome-text-faint: #8c8c8c;
-  --chrome-accent: #7b61ff;
-  --chrome-accent-soft: rgba(123, 97, 255, 0.18);
-  /* Hover shade of the accent, and text drawn on it. The open document's
-     mode replaces all four (AppShell, from the mode registry's accent). */
-  --chrome-accent-hover: #8d76ff;
-  --chrome-on-accent: #fff;
+  --brand-ink: #141318;
+  --brand-paper: #ececec;
+  --brand-violet: #4d34d3;
+  --brand-cyan: #adeeee;
+
+  --font-ui: 'Mg12', 'Figtree', system-ui, 'Segoe UI', sans-serif;
+  --font-aside: 'IBM Plex Serif', Georgia, serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', monospace;
+
+  --chrome-bg: #1b1a20;
+  --chrome-bg-raised: #24232a;
+  --chrome-bg-sunken: #141318;
+  --chrome-bg-hover: #2e2d35;
+  --chrome-bg-active: #3a3942;
+  /* Hairlines: lighter than the surfaces, like the site's --line. */
+  --chrome-border: #2d2c33;
+  --chrome-line-strong: #3f3e47;
+  --chrome-line-hover: #5c5a66;
+  --chrome-text: #ececec;
+  /* Dim ≈ 7:1 and faint ≈ 4.5:1 against --chrome-bg / --chrome-bg-raised. */
+  --chrome-text-dim: #a8a6b0;
+  --chrome-text-faint: #8b8994;
+  /* Violet fills carry paper text (≈ 6.6:1). On dark, violet itself is too faint
+     for lines and text, so outlines and accent text use --chrome-accent-line.
+     AppShell rewrites these from the open document's mode accent. */
+  --chrome-accent: #4d34d3;
+  --chrome-accent-soft: rgba(77, 52, 211, 0.22);
+  --chrome-accent-hover: #5f48e0;
+  --chrome-accent-line: #8b7be2;
+  --chrome-on-accent: #ececec;
+  /* Highlights, "on" states and notes: brand cyan, as for asides on the site. */
+  --chrome-highlight: #adeeee;
   --chrome-danger: #ff6b5e;
-  --pasteboard: #1f1f1f;
+  --pasteboard: #0e0d11;
+
+  --r-xs: 4px;
+  --r-sm: 8px;
+  --r: 12px;
+  --r-pill: 999px;
 }
 
 html, body, #root {
@@ -30,12 +60,25 @@ html, body, #root {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-ui);
   font-size: 13px;
   color-scheme: dark;
   background: var(--chrome-bg);
+  -webkit-font-smoothing: antialiased;
 }
 
-button {
+button, input, select, textarea {
   font-family: inherit;
+}
+
+::selection { background: var(--brand-cyan); color: var(--brand-ink); }
+:focus-visible { outline-color: var(--brand-cyan); }
+
+/* The sharp aside: bold italic serif in cyan, as on ademills.com. */
+.aside, em.aside {
+  font-family: var(--font-aside);
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: -0.01em;
+  color: var(--brand-cyan);
 }

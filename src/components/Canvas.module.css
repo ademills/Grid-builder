@@ -21,9 +21,9 @@
 .marquee {
   position: absolute;
   pointer-events: none;
-  border: 1.5px solid rgba(124, 58, 237, 0.8);
-  background: rgba(124, 58, 237, 0.08);
-  border-radius: 2px;
+  border: 1.5px solid var(--chrome-accent-line);
+  background: rgba(77, 52, 211, 0.1);
+  border-radius: var(--r-xs);
 }
 
 .container[data-tool="zoom"] {
@@ -92,7 +92,7 @@
 
 .rulerTop .rulerPointer,
 .rulerLeft .rulerPointer {
-  stroke: var(--chrome-accent);
+  stroke: var(--chrome-accent-line);
 }
 
 .rulerCorner {

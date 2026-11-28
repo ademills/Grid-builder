@@ -17,7 +17,7 @@
   gap: 3px;
   padding: 3px;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--chrome-text-dim);
   cursor: pointer;
@@ -26,14 +26,14 @@
 
 .entry:hover { background: var(--chrome-bg-hover); color: var(--chrome-text); }
 
-.current { border-color: var(--chrome-accent); }
+.current { border-color: var(--chrome-accent-line); }
 
 .thumb {
   display: flex;
   align-items: center;
   justify-content: center;
   aspect-ratio: 3 / 4;
-  border-radius: 3px;
+  border-radius: var(--r-xs);
   background: var(--chrome-bg-sunken);
   overflow: hidden;
 }

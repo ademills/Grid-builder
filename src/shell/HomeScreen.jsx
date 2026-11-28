@@ -245,7 +245,7 @@ function RecoverSection() {
                 <span className={styles.recentMeta}>
                   <span className={styles.recentName}>{r.name}</span>
                   <span className={styles.recentSub}>
-                    <span className={styles.recentDot} style={{ background: def.accent }} />
+                    <span className={styles.recentDot} style={{ background: 'var(--brand-cyan)' }} />
                     {def.label} · autosaved {timeAgo(r.at)}
                   </span>
                 </span>
@@ -276,16 +276,27 @@ export function HomeScreen() {
     <div className={styles.home}>
       <div className={styles.inner}>
         <header className={styles.hero}>
-          <div>
-            <h1 className={styles.title}>Mills Pattern Studio</h1>
+          <div className={styles.heroText}>
+            <h1 className={styles.title}>Mills Pattern <em className="aside">Studio</em></h1>
             <p className={styles.subtitle}>
-              Start a new document, or pick up where you left off.
+              Let’s make something. Start a new document, or pick up where you left off.
               {openCount > 0 && ` ${openCount} ${openCount === 1 ? 'document is' : 'documents are'} open in tabs.`}
             </p>
+            <button className={styles.openBtn} onClick={openDocument}>
+              <FolderIcon size={16} /> Open…
+            </button>
           </div>
-          <button className={styles.openBtn} onClick={openDocument}>
-            <FolderIcon /> Open…
-          </button>
+          {/* Decorative stickers, as on ademills.com: one per mode. */}
+          <div className={styles.stickers} aria-hidden="true">
+            {MODE_ORDER.map((m, i) => {
+              const def = MODE_REGISTRY[m];
+              return (
+                <span key={m} className={`${styles.sticker} ${styles[`sticker${i}`]}`}>
+                  <def.mark size={18} /> {m === 'gridBuilder' ? 'Grid' : def.label}
+                </span>
+              );
+            })}
+          </div>
         </header>
 
         <RecoverSection />
@@ -315,7 +326,7 @@ export function HomeScreen() {
                       <span className={styles.recentMeta}>
                         <span className={styles.recentName}>{r.name}</span>
                         <span className={styles.recentSub}>
-                          <span className={styles.recentDot} style={{ background: def.accent }} />
+                          <span className={styles.recentDot} style={{ background: 'var(--brand-cyan)' }} />
                           {def.label} · {timeAgo(r.openedAt)}
                         </span>
                       </span>

@@ -81,7 +81,7 @@ function useCloseGuard() {
 // switches and segments, selections. Set on the page root so popovers and
 // menus placed outside the shell follow too; the home screen keeps the
 // defaults from index.css.
-const ACCENT_VARS = ['--chrome-accent', '--chrome-accent-soft', '--chrome-accent-hover', '--chrome-on-accent'];
+const ACCENT_VARS = ['--chrome-accent', '--chrome-accent-soft', '--chrome-accent-hover', '--chrome-accent-line', '--chrome-on-accent'];
 function useModeAccent(activeMode) {
   useEffect(() => {
     const root = document.documentElement.style;
@@ -89,9 +89,11 @@ function useModeAccent(activeMode) {
     if (!def?.accent) { ACCENT_VARS.forEach(v => root.removeProperty(v)); return; }
     const a = def.accent;
     root.setProperty('--chrome-accent', a);
-    root.setProperty('--chrome-accent-soft', `color-mix(in srgb, ${a} 18%, transparent)`);
-    root.setProperty('--chrome-accent-hover', `color-mix(in srgb, ${a} 82%, white)`);
-    root.setProperty('--chrome-on-accent', def.onAccent ?? '#fff');
+    root.setProperty('--chrome-accent-soft', `color-mix(in srgb, ${a} 22%, transparent)`);
+    root.setProperty('--chrome-accent-hover', `color-mix(in srgb, ${a} 88%, white)`);
+    // Lines and text in the accent, light enough to read on the dark chrome.
+    root.setProperty('--chrome-accent-line', `color-mix(in srgb, ${a} 65%, white)`);
+    root.setProperty('--chrome-on-accent', def.onAccent ?? '#ececec');
   }, [activeMode]);
 }
 

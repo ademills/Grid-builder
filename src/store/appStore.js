@@ -29,9 +29,9 @@ function saveJson(key, value) {
 // View options shared by every document, like Illustrator's View menu.
 // pasteboard: the area round the artboard, a key of PASTEBOARDS.
 const DEFAULT_VIEW = { overlays: [], showRulers: false, showGuides: true, showGrid: true, wheelZooms: false, pasteboard: 'dark' };
-export const PASTEBOARDS = { dark: '#2d2d2d', grey: '#535353', light: '#d4d4d4' };
+export const PASTEBOARDS = { dark: '#232228', grey: '#4a4950', light: '#d6d5da' }; // brand-tinted neutrals
 // Presentation Mode backgrounds, cycled with B / ← →.
-export const PRESENT_BACKGROUNDS = ['#000000', '#1e1e1e', '#535353', '#d4d4d4', '#ffffff'];
+export const PRESENT_BACKGROUNDS = ['#000000', '#141318', '#4a4950', '#ececec', '#ffffff'];
 
 function loadDock() {
   try { const { width = 300, groups = {} } = JSON.parse(localStorage.getItem(DOCK_KEY) || '{}'); return { width, groups }; }
@@ -133,7 +133,7 @@ export const useAppStore = create((set, get) => ({
   //   moveDrop     — Move tool onto occupied cells: 'replace' | 'swap'
   //   brushSize    — Stamp / Eraser size in cells, 1–6 (utils/brush.js); [ and ] change it
   //   brushShape   — Eraser patch: 'square' | 'round'
-  toolOptions: { paintHex: '#7b61ff', bucketScope: 'part', wandMatch: 'colour', wandAdd: false, stampAsset: 'random', symmetry: 'none', moveDrop: 'replace', brushSize: 1, brushShape: 'square', selectMode: 'line' },
+  toolOptions: { paintHex: '#4d34d3', bucketScope: 'part', wandMatch: 'colour', wandAdd: false, stampAsset: 'random', symmetry: 'none', moveDrop: 'replace', brushSize: 1, brushShape: 'square', selectMode: 'line' },
   setToolOption: (changes) => set({ toolOptions: { ...get().toolOptions, ...changes } }),
 
   // Colours recently picked with the Eyedropper or painted with, newest

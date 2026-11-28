@@ -102,7 +102,7 @@ function SilhouettePreview({ s }) {
       const ctx = cv.getContext('2d');
       ctx.fillStyle = '#262626';
       ctx.fillRect(0, 0, cv.width, cv.height);
-      ctx.fillStyle = '#7b61ff';
+      ctx.fillStyle = '#4d34d3';
       for (let r = 0; r < rows; r++)
         for (let c = 0; c < cols; c++) if (on.has(`${c},${r}`)) ctx.fillRect(c * k + 0.5, r * k + 0.5, k - 1, k - 1);
     }).catch(err => { if (!cancelled) setError(err.message); });

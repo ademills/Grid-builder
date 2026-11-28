@@ -1,231 +1,196 @@
-// Small stroke icons for the shell chrome. 20×20 viewBox, currentColor.
+// Shell icons. Most come from the Ade Mills icon set (src/assets/icons, copied
+// from ade-mills-icon-set/svg): 24×24, 2.5 stroke, round caps, currentColor.
+// The Build icon has no glyph in the set yet, so it's drawn here in the same style.
+import cursorSvg from '../assets/icons/cursor.svg?raw';
+import moveSvg from '../assets/icons/move.svg?raw';
+import handSvg from '../assets/icons/hand-pan.svg?raw';
+import lassoSvg from '../assets/icons/lasso.svg?raw';
+import weaveSvg from '../assets/icons/weave.svg?raw';
+import shapeBuilderSvg from '../assets/icons/shape-builder.svg?raw';
+import diceSvg from '../assets/icons/surprise-dice.svg?raw';
+import zoomSvg from '../assets/icons/zoom-in.svg?raw';
+import closeSvg from '../assets/icons/close.svg?raw';
+import addSvg from '../assets/icons/add.svg?raw';
+import folderSvg from '../assets/icons/folder.svg?raw';
+import eyeSvg from '../assets/icons/eye.svg?raw';
+import eyeClosedSvg from '../assets/icons/eye-closed.svg?raw';
+import lockSvg from '../assets/icons/lock.svg?raw';
+import unlockSvg from '../assets/icons/unlock.svg?raw';
+import pinSvg from '../assets/icons/pin.svg?raw';
+import chevronSvg from '../assets/icons/chevron-down.svg?raw';
+import wandSvg from '../assets/icons/magic-wand.svg?raw';
+import pipetteSvg from '../assets/icons/pipette.svg?raw';
+import bucketSvg from '../assets/icons/paint-bucket.svg?raw';
+import stampSvg from '../assets/icons/stamp.svg?raw';
+import eraserSvg from '../assets/icons/eraser.svg?raw';
+import rotateSvg from '../assets/icons/rotate-anticlockwise.svg?raw';
+import flipSvg from '../assets/icons/flip-horizontal.svg?raw';
+import layersSvg from '../assets/icons/layers.svg?raw';
+import historySvg from '../assets/icons/history.svg?raw';
+import infoSvg from '../assets/icons/info.svg?raw';
+import layoutSvg from '../assets/icons/web-layout.svg?raw';
+import swatchesSvg from '../assets/icons/swatches.svg?raw';
+import paletteSvg from '../assets/icons/palette.svg?raw';
+import shapesSvg from '../assets/icons/shapes.svg?raw';
+import sparklesSvg from '../assets/icons/sparkles.svg?raw';
+import gallerySvg from '../assets/icons/gallery.svg?raw';
+import menuSvg from '../assets/icons/menu.svg?raw';
+import groupSvg from '../assets/icons/group.svg?raw';
+import markSvg from '../assets/icons/ade-mills-mark.svg?raw';
+
+// Split a set SVG into its root attributes and inner markup, once per file.
+const parse = (raw) => {
+  const open = raw.match(/<svg\b([^>]*)>/);
+  const attr = (n) => open[1].match(new RegExp(`\\b${n}="([^"]*)"`))?.[1];
+  return {
+    viewBox: attr('viewBox') ?? '0 0 24 24',
+    fill: attr('fill') ?? 'none',
+    stroke: attr('stroke'),
+    strokeWidth: attr('stroke-width'),
+    // Provenance <metadata> stays in the files but isn't drawn.
+    inner: raw.slice(open.index + open[0].length, raw.lastIndexOf('</svg>')).replace(/<metadata[\s\S]*?<\/metadata>/g, ''),
+  };
+};
+
+const SetIcon = ({ icon: d, size = 18, ...rest }) => (
+  <svg width={size} height={size} viewBox={d.viewBox} fill={d.fill} stroke={d.stroke}
+    strokeWidth={d.strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+    {...rest} dangerouslySetInnerHTML={{ __html: d.inner }} />
+);
+
+// Hand-drawn icons in the set's style: 24 grid, 2.5 stroke, round ends.
 const Icon = ({ children, size = 18, ...rest }) => (
-  <svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor"
-    strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...rest}>
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...rest}>
     {children}
   </svg>
 );
 
-export const SelectIcon = (p) => (
-  <Icon {...p}><path d="M5 3l10 6.5-4.6 1.2L8 15z" fill="currentColor" stroke="none" /></Icon>
-);
+const cursorSvgIcon = parse(cursorSvg);
+const Cursor = (p) => <SetIcon icon={cursorSvgIcon} {...p} />;
+export const SelectIcon = (p) => <Cursor {...p} />;
 
-export const LassoIcon = (p) => (
-  <Icon {...p}>
-    <path d="M10 3.5c3.9 0 7 1.9 7 4.3s-3.1 4.3-7 4.3-7-1.9-7-4.3 3.1-4.3 7-4.3z" />
-    <path d="M6.2 11.4c-.9 1.3-.4 2.7.9 3.1s1.6 1.6.9 2.6" />
-  </Icon>
-);
+const lassoSvgIcon = parse(lassoSvg);
+export const LassoIcon = (p) => <SetIcon icon={lassoSvgIcon} {...p} />;
 
-export const MoveIcon = (p) => (
-  <Icon {...p}>
-    <path d="M10 2.5v15M2.5 10h15M10 2.5L7.8 4.7M10 2.5l2.2 2.2M10 17.5l-2.2-2.2M10 17.5l2.2-2.2M2.5 10l2.2-2.2M2.5 10l2.2 2.2M17.5 10l-2.2-2.2M17.5 10l-2.2 2.2" />
-  </Icon>
-);
+const moveSvgIcon = parse(moveSvg);
+export const MoveIcon = (p) => <SetIcon icon={moveSvgIcon} {...p} />;
+const handSvgIcon = parse(handSvg);
+export const HandIcon = (p) => <SetIcon icon={handSvgIcon} {...p} />;
+const zoomSvgIcon = parse(zoomSvg);
+export const ZoomIcon = (p) => <SetIcon icon={zoomSvgIcon} {...p} />;
+const closeSvgIcon = parse(closeSvg);
+export const CloseIcon = (p) => <SetIcon icon={closeSvgIcon} size={12} {...p} />;
+const addSvgIcon = parse(addSvg);
+export const PlusIcon = (p) => <SetIcon icon={addSvgIcon} size={14} {...p} />;
+const folderSvgIcon = parse(folderSvg);
+export const FolderIcon = (p) => <SetIcon icon={folderSvgIcon} {...p} />;
+const menuSvgIcon = parse(menuSvg);
+export const MenuIcon = (p) => <SetIcon icon={menuSvgIcon} size={12} {...p} />;
+const groupSvgIcon = parse(groupSvg);
+export const GroupIcon = (p) => <SetIcon icon={groupSvgIcon} size={14} {...p} />;
 
-export const HandIcon = (p) => (
-  <Icon {...p}>
-    <path d="M7 10V4.5a1.2 1.2 0 012.4 0V9M9.4 9V3.5a1.2 1.2 0 012.4 0V9M11.8 9V4.5a1.2 1.2 0 012.4 0v6.2c0 3-2 5.3-5 5.3-2 0-3.2-1-4.3-2.6L3.5 10.7a1.2 1.2 0 012-1.3L7 11" />
-  </Icon>
-);
-
-export const ZoomIcon = (p) => (
-  <Icon {...p}><circle cx="8.5" cy="8.5" r="5" /><path d="M12.2 12.2L17 17M6.5 8.5h4M8.5 6.5v4" /></Icon>
-);
-
-export const CloseIcon = (p) => (
-  <Icon size={12} {...p}><path d="M5 5l10 10M15 5L5 15" strokeWidth="2" /></Icon>
-);
-
-export const PlusIcon = (p) => (
-  <Icon size={14} {...p}><path d="M10 4v12M4 10h12" strokeWidth="2" /></Icon>
-);
-
-export const HomeIcon = (p) => (
-  <Icon {...p}><path d="M3.5 9.5L10 4l6.5 5.5M5.5 8v8h9V8" /></Icon>
-);
-
-export const FolderIcon = (p) => (
-  <Icon {...p}><path d="M3 6.5a1.5 1.5 0 011.5-1.5H8l1.5 2h6A1.5 1.5 0 0117 8.5v6a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 013 14.5z" /></Icon>
-);
+// The Ade Mills mark (filled): the home tab and the menu bar.
+const markSvgIcon = parse(markSvg);
+export const BrandMark = (p) => <SetIcon icon={markSvgIcon} size={16} {...p} />;
+export const HomeIcon = (p) => <BrandMark {...p} />;
 
 // Mode marks used on the home screen cards and tab badges.
 export const GridModeMark = ({ size = 40 }) => (
   <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
-    <rect x="2" y="2" width="17" height="17" fill="currentColor" opacity="0.95" />
-    <path d="M21 2h17v17H21z" fill="currentColor" opacity="0.35" />
+    <rect x="2" y="2" width="17" height="17" rx="4" fill="currentColor" opacity="0.95" />
+    <path d="M25 2h9a4 4 0 014 4v9a4 4 0 01-4 4h-9a4 4 0 01-4-4V6a4 4 0 014-4z" fill="currentColor" opacity="0.35" />
     <path d="M21 19L38 2v17z" fill="currentColor" opacity="0.9" />
     <circle cx="10.5" cy="29.5" r="8.5" fill="currentColor" opacity="0.6" />
-    <path d="M21 21h17v17H21z" fill="currentColor" opacity="0.2" />
-    <path d="M21 38a17 17 0 0117-17v17z" fill="currentColor" opacity="0.85" />
+    <rect x="21" y="21" width="17" height="17" rx="4" fill="currentColor" opacity="0.2" />
+    <path d="M21 38a17 17 0 0117-17v13a4 4 0 01-4 4z" fill="currentColor" opacity="0.85" />
   </svg>
 );
 
 export const MeanderModeMark = ({ size = 40 }) => (
   <svg width={size} height={size} viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="3.4"
-    strokeLinecap="square" aria-hidden="true">
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M4 36V4h32v32H12V12h16v16h-8v-8" />
   </svg>
 );
 
 export const LineworkModeMark = ({ size = 40 }) => (
   <svg width={size} height={size} viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="2.6"
-    strokeLinecap="butt" aria-hidden="true">
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M6 34V6h28v28H11V11h18v18H16V16h8v8h-3" />
     <path d="M2 38L20 20" opacity="0.4" />
   </svg>
 );
 
-export const EyeIcon = ({ off, ...p }) => (
-  <Icon size={14} {...p}>
-    <path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z" opacity={off ? 0.35 : 1} />
-    <circle cx="10" cy="10" r="2.3" opacity={off ? 0.35 : 1} />
-    {off && <path d="M3.5 16.5l13-13" />}
-  </Icon>
+const eyeSvgIcon = parse(eyeSvg);
+const Eye = (p) => <SetIcon icon={eyeSvgIcon} size={14} {...p} />;
+const eyeClosedSvgIcon = parse(eyeClosedSvg);
+const EyeClosed = (p) => <SetIcon icon={eyeClosedSvgIcon} size={14} {...p} />;
+export const EyeIcon = ({ off, ...p }) => (off ? <EyeClosed {...p} /> : <Eye {...p} />);
+
+const lockSvgIcon = parse(lockSvg);
+const Lock = (p) => <SetIcon icon={lockSvgIcon} size={14} {...p} />;
+const unlockSvgIcon = parse(unlockSvg);
+const Unlock = (p) => <SetIcon icon={unlockSvgIcon} size={14} {...p} />;
+export const LockIcon = ({ open, ...p }) => (open ? <Unlock {...p} /> : <Lock {...p} />);
+
+const pinSvgIcon = parse(pinSvg);
+export const PinIcon = (p) => <SetIcon icon={pinSvgIcon} size={12} {...p} />;
+
+const chevronSvgIcon = parse(chevronSvg);
+const Chevron = (p) => <SetIcon icon={chevronSvgIcon} size={10} {...p} />;
+export const ChevronIcon = ({ open, style, ...p }) => (
+  <Chevron {...p} style={{ transform: open ? 'none' : 'rotate(-90deg)', transition: 'transform 0.12s', ...style }} />
 );
 
-export const LockIcon = ({ open, ...p }) => (
-  <Icon size={14} {...p}>
-    <rect x="4.5" y="9" width="11" height="8" rx="1.5" />
-    <path d={open ? 'M7 9V6.5a3 3 0 015.8-1' : 'M7 9V6.5a3 3 0 016 0V9'} />
-  </Icon>
-);
+const wandSvgIcon = parse(wandSvg);
+export const WandIcon = (p) => <SetIcon icon={wandSvgIcon} {...p} />;
+const pipetteSvgIcon = parse(pipetteSvg);
+export const EyedropperIcon = (p) => <SetIcon icon={pipetteSvgIcon} {...p} />;
+const bucketSvgIcon = parse(bucketSvg);
+export const BucketIcon = (p) => <SetIcon icon={bucketSvgIcon} {...p} />;
 
-export const PinIcon = (p) => (
-  <Icon size={12} {...p}>
-    <path d="M7 3h6M8 3v5l-3 3h10l-3-3V3M10 11v6" />
-  </Icon>
-);
-
-export const ChevronIcon = ({ open, ...p }) => (
-  <Icon size={10} {...p} style={{ transform: open ? 'none' : 'rotate(-90deg)', transition: 'transform 0.12s' }}>
-    <path d="M5 8l5 5 5-5" strokeWidth="2" />
-  </Icon>
-);
-
-export const WandIcon = (p) => (
-  <Icon {...p}>
-    <path d="M4 16L12.5 7.5" strokeWidth="2" />
-    <path d="M14 2.5v2.5M14 9v2.5M10.5 6h-2M19.5 6h-2M11.6 3.6l1.2 1.2M15.2 7.2l1.2 1.2M16.4 3.6l-1.2 1.2" />
-  </Icon>
-);
-
-export const EyedropperIcon = (p) => (
-  <Icon {...p}>
-    <path d="M13.5 3.5l3 3-2 2-1-1L7 14H5v-2l6.5-6.5-1-1z" />
-    <path d="M4 16l1-2" />
-  </Icon>
-);
-
-export const BucketIcon = (p) => (
-  <Icon {...p}>
-    <path d="M8.5 3.5l7 7-5 5a1.4 1.4 0 01-2 0l-5-5a1.4 1.4 0 010-2z" />
-    <path d="M3.5 10h12" />
-    <path d="M16.5 12.5s1.5 1.8 1.5 2.8a1.5 1.5 0 01-3 0c0-1 1.5-2.8 1.5-2.8z" fill="currentColor" />
-  </Icon>
-);
-
-// A strand turning back on itself, and a plus: build by hand.
+// A strand turning back on itself, and a plus: build by hand. (Not in the set yet.)
 export const BuildIcon = (p) => (
   <Icon {...p}>
-    <path d="M3.5 16.5V8.5h7v5h-3.5" />
-    <path d="M14.5 3v6M11.5 6h6" />
+    <path d="M4 20v-9.5h8.5v6H8.5" />
+    <path d="M17.5 3.5v7M14 7h7" />
   </Icon>
 );
 
-// Weave: two bands crossing, one passing under the other.
-export const WeaveIcon = (p) => (
-  <Icon {...p}>
-    <path d="M3 7.5h14M3 12.5h14" />
-    <path d="M7.5 3v3M7.5 9v2M7.5 14v3M12.5 3v1.5M12.5 6v8M12.5 15.5V17" />
-  </Icon>
-);
+const weaveSvgIcon = parse(weaveSvg);
+export const WeaveIcon = (p) => <SetIcon icon={weaveSvgIcon} {...p} />;
+const shapeBuilderSvgIcon = parse(shapeBuilderSvg);
+export const ShapeBuilderIcon = (p) => <SetIcon icon={shapeBuilderSvgIcon} {...p} />;
 
-// Shape Builder: cells joined into one.
-export const ShapeBuilderIcon = (p) => (
-  <Icon {...p}>
-    <rect x="3" y="3" width="6" height="6" rx="0.5" strokeDasharray="1.6 1.6" />
-    <rect x="11" y="3" width="6" height="6" rx="0.5" strokeDasharray="1.6 1.6" />
-    <path d="M3 12.5h14v4.5H3z" />
-    <path d="M10 9.5v2" />
-  </Icon>
-);
+const stampSvgIcon = parse(stampSvg);
+export const StampIcon = (p) => <SetIcon icon={stampSvgIcon} {...p} />;
+const eraserSvgIcon = parse(eraserSvg);
+export const EraserIcon = (p) => <SetIcon icon={eraserSvgIcon} {...p} />;
+const rotateSvgIcon = parse(rotateSvg);
+export const RotateIcon = (p) => <SetIcon icon={rotateSvgIcon} {...p} />;
+const flipSvgIcon = parse(flipSvg);
+export const ReflectIcon = (p) => <SetIcon icon={flipSvgIcon} {...p} />;
 
-export const StampIcon = (p) => (
-  <Icon {...p}>
-    <rect x="3.5" y="12.5" width="13" height="3" rx="0.8" />
-    <path d="M7.5 12.5V9.5h5v3M8.5 9.5a2.5 2.5 0 113 0" />
-    <path d="M4.5 18h11" />
-  </Icon>
-);
-
-export const EraserIcon = (p) => (
-  <Icon {...p}>
-    <path d="M11 3.5l5.5 5.5-7 7H6l-2.5-2.5a1.4 1.4 0 010-2z" />
-    <path d="M7.5 7l5.5 5.5M9.5 16h7" />
-  </Icon>
-);
-
-export const RotateIcon = (p) => (
-  <Icon {...p}>
-    <path d="M15.5 10A5.5 5.5 0 115 7.3" />
-    <path d="M4 3.5v4h4" />
-  </Icon>
-);
-
-export const ReflectIcon = (p) => (
-  <Icon {...p}>
-    <path d="M10 2.5v15" strokeDasharray="2 2" />
-    <path d="M7.5 5.5L3 14.5h4.5zM12.5 5.5l4.5 9h-4.5z" />
-  </Icon>
-);
-
-export const DiceIcon = (p) => (
-  <Icon {...p}>
-    <rect x="3.5" y="3.5" width="13" height="13" rx="2.5" />
-    <circle cx="7.3" cy="7.3" r="1" fill="currentColor" stroke="none" />
-    <circle cx="12.7" cy="12.7" r="1" fill="currentColor" stroke="none" />
-    <circle cx="10" cy="10" r="1" fill="currentColor" stroke="none" />
-  </Icon>
-);
+const diceSvgIcon = parse(diceSvg);
+export const DiceIcon = (p) => <SetIcon icon={diceSvgIcon} {...p} />;
 
 // Panel icons for the inspector's panel rail.
-export const LayersIcon = (p) => (
-  <Icon {...p}><path d="M10 3l7 3.8-7 3.8-7-3.8zM3 10.2l7 3.8 7-3.8M3 13.6l7 3.8 7-3.8" /></Icon>
-);
-
-export const HistoryIcon = (p) => (
-  <Icon {...p}><path d="M3.5 10a6.5 6.5 0 106.5-6.5c-2.2 0-4 1-5.3 2.6M4.5 3v3.3h3.3M10 6.5V10l2.5 1.8" /></Icon>
-);
-
-export const InfoIcon = (p) => (
-  <Icon {...p}><circle cx="10" cy="10" r="7" /><path d="M10 9v5M10 6.2v.1" /></Icon>
-);
-
-export const LayoutsIcon = (p) => (
-  <Icon {...p}><rect x="3" y="3" width="14" height="14" rx="1.5" /><path d="M3 8h14M9 8v9" /></Icon>
-);
-
-export const SwatchesIcon = (p) => (
-  <Icon {...p}><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></Icon>
-);
-
-export const PaletteIcon = (p) => (
-  <Icon {...p}>
-    <path d="M10 3a7 7 0 000 14c1.2 0 1.6-.8 1.3-1.7-.4-1 .3-2 1.4-2H15a2.5 2.5 0 002.5-2.5C17.5 6.2 14.2 3 10 3z" />
-    <circle cx="6.5" cy="9" r=".9" fill="currentColor" /><circle cx="9.5" cy="6.2" r=".9" fill="currentColor" /><circle cx="13" cy="7.5" r=".9" fill="currentColor" />
-  </Icon>
-);
-
-export const ShapesIcon = (p) => (
-  <Icon {...p}><circle cx="6.5" cy="6.5" r="3.5" /><path d="M13.5 3l3.5 6h-7zM3 12h7v5H3zM12 12h5v5h-5z" /></Icon>
-);
-
-export const EffectsIcon = (p) => (
-  <Icon {...p}><path d="M10 2.5l1.7 4.6 4.8.4-3.7 3 1.2 4.8L10 12.6l-4 2.7 1.2-4.8-3.7-3 4.8-.4z" /></Icon>
-);
-
-export const ImageIcon = (p) => (
-  <Icon {...p}><rect x="3" y="4" width="14" height="12" rx="1.5" /><circle cx="7.5" cy="8" r="1.3" /><path d="M3.5 14.5l4.2-4 3 2.8 2.3-2 3.5 3.2" /></Icon>
-);
-
+const layersSvgIcon = parse(layersSvg);
+export const LayersIcon = (p) => <SetIcon icon={layersSvgIcon} {...p} />;
+const historySvgIcon = parse(historySvg);
+export const HistoryIcon = (p) => <SetIcon icon={historySvgIcon} {...p} />;
+const infoSvgIcon = parse(infoSvg);
+export const InfoIcon = (p) => <SetIcon icon={infoSvgIcon} {...p} />;
+const layoutSvgIcon = parse(layoutSvg);
+export const LayoutsIcon = (p) => <SetIcon icon={layoutSvgIcon} {...p} />;
+const swatchesSvgIcon = parse(swatchesSvg);
+export const SwatchesIcon = (p) => <SetIcon icon={swatchesSvgIcon} {...p} />;
+const paletteSvgIcon = parse(paletteSvg);
+export const PaletteIcon = (p) => <SetIcon icon={paletteSvgIcon} {...p} />;
+const shapesSvgIcon = parse(shapesSvg);
+export const ShapesIcon = (p) => <SetIcon icon={shapesSvgIcon} {...p} />;
+const sparklesSvgIcon = parse(sparklesSvg);
+export const EffectsIcon = (p) => <SetIcon icon={sparklesSvgIcon} {...p} />;
+const gallerySvgIcon = parse(gallerySvg);
+export const ImageIcon = (p) => <SetIcon icon={gallerySvgIcon} {...p} />;

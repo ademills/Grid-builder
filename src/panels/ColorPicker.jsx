@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeHex } from './panelUtils';
 import styles from './Panel.module.css';
 
+import { EyedropperIcon } from '../shell/icons';
 // HSB colour picker (saturation/brightness square + hue strip) with hex and
 // RGB fields and, where the platform supports it, a screen eyedropper.
 // `onChange(hex)` fires at most once per animation frame while dragging.
@@ -147,9 +148,7 @@ export function ColorPicker({ value, onChange }) {
         ))}
         {canEyedrop && (
           <button className={styles.addQuickBtn} onClick={eyedrop} title="Pick a colour from the screen">
-            <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-              <path d="M13 3.5l3.5 3.5-2 2-1-1-6.5 6.5H4.5v-2.5L11 5.5l-1-1z" />
-            </svg>
+            <EyedropperIcon size={13} />
           </button>
         )}
       </div>

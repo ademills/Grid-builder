@@ -53,13 +53,13 @@ export function BrushOutline({ tool, gridComputed }) {
   const cells = tool === 'stamp'
     ? [brushOrigin(cursor.col, cursor.row, size, size, cols, rows)].map(o => ({ ...o, w: size, h: size }))
     : brushCells(cursor.col, cursor.row, size, shape, cols, rows).map(c => ({ ...c, w: 1, h: 1 }));
-  const colour = tool === 'eraser' ? '#e5484d' : '#7c3aed';
+  const colour = tool === 'eraser' ? '#e5484d' : '#4d34d3';
   return (
     <g pointerEvents="none" data-noexport="true">
       {cells.map((c, i) => (
         <rect key={i} x={gridOriginX + c.col * cellSize} y={gridOriginY + c.row * cellSize}
           width={c.w * cellSize} height={c.h * cellSize}
-          fill={tool === 'eraser' ? 'rgba(229,72,77,0.10)' : 'rgba(124,58,237,0.06)'}
+          fill={tool === 'eraser' ? 'rgba(229,72,77,0.10)' : 'rgba(77,52,211,0.06)'}
           stroke={colour} strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
       ))}
     </g>
@@ -73,8 +73,8 @@ export function LassoPath({ points, open = false }) {
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('') + (open ? '' : 'Z');
   return (
     <g pointerEvents="none" data-noexport="true">
-      <path d={d} fill={open ? 'none' : 'rgba(124,58,237,0.08)'} stroke="#fff" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
-      <path d={d} fill="none" stroke="#7c3aed" strokeWidth={1.25} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />
+      <path d={d} fill={open ? 'none' : 'rgba(77,52,211,0.08)'} stroke="#fff" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
+      <path d={d} fill="none" stroke="#4d34d3" strokeWidth={1.25} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />
     </g>
   );
 }
@@ -84,14 +84,14 @@ export function LassoPath({ points, open = false }) {
 export function MoveGhost({ plan, gridComputed }) {
   if (!plan || !gridComputed) return null;
   const { cellSize, gridOriginX, gridOriginY } = gridComputed;
-  const colour = plan.ok ? '#7c3aed' : '#e5484d';
+  const colour = plan.ok ? '#4d34d3' : '#e5484d';
   return (
     <g pointerEvents="none" data-noexport="true">
       {plan.targets.map((b, i) => (
         <rect key={i}
           x={gridOriginX + b.gridCol * cellSize} y={gridOriginY + b.gridRow * cellSize}
           width={b.cols * cellSize} height={b.rows * cellSize}
-          fill={plan.ok ? 'rgba(124,58,237,0.06)' : 'rgba(229,72,77,0.18)'}
+          fill={plan.ok ? 'rgba(77,52,211,0.06)' : 'rgba(229,72,77,0.18)'}
           stroke={colour} strokeWidth={1.5} strokeDasharray={plan.ok ? '5 3' : undefined}
           vectorEffect="non-scaling-stroke" />
       ))}
@@ -137,7 +137,7 @@ export function PlateGhost({ ghost, editBox, handles, gridComputed, workArea, sc
       .map(([u, v]) => [box.cx + c * u * box.w / 2 - s * v * box.h / 2, box.cy + s * u * box.w / 2 + c * v * box.h / 2])
       .map(([x, y]) => `${X(x)},${Y(y)}`).join(' ');
   };
-  const accent = 'var(--chrome-accent, #7c3aed)';
+  const accent = 'var(--chrome-accent, #4d34d3)';
   const hs = 7 / scale;
   return (
     <g pointerEvents="none" data-noexport="true">
@@ -157,7 +157,7 @@ export function PlateGhost({ ghost, editBox, handles, gridComputed, workArea, sc
         : <line key={i} y1={Y(g.y)} y2={Y(g.y)} x1={0} x2={workArea.width} stroke="#ff3d9a" strokeWidth={1} vectorEffect="non-scaling-stroke" />))}
       {ghost && <GapLabels gaps={ghost.gaps} X={X} Y={Y} cellSize={cellSize} scale={scale} units={units} />}
       {(ghost?.box ?? editBox) && (
-        <polygon points={poly(ghost?.box ?? editBox)} fill={ghost?.box ? 'rgba(124,58,237,0.08)' : 'none'}
+        <polygon points={poly(ghost?.box ?? editBox)} fill={ghost?.box ? 'rgba(77,52,211,0.08)' : 'none'}
           stroke={accent} strokeWidth={1.5} strokeDasharray={ghost?.box ? '5 3' : undefined} vectorEffect="non-scaling-stroke" />
       )}
       {!ghost && handles?.map(h => (
@@ -179,8 +179,8 @@ export function CellPicks({ cells, gridComputed }) {
     <g pointerEvents="none" data-noexport="true">
       {cells.map(c => c.polys.map((P, k) => (
         <g key={`${c.id}:${k}`} opacity={k ? 0.55 : 1}>
-          <path d={dOf(P)} fill={c.locked ? 'rgba(245,158,11,0.10)' : 'rgba(124,58,237,0.12)'} stroke="#fff" strokeWidth={3} vectorEffect="non-scaling-stroke" />
-          <path d={dOf(P)} fill="none" stroke={c.locked ? '#d97706' : '#7c3aed'} strokeWidth={1.5}
+          <path d={dOf(P)} fill={c.locked ? 'rgba(245,158,11,0.10)' : 'rgba(77,52,211,0.12)'} stroke="#fff" strokeWidth={3} vectorEffect="non-scaling-stroke" />
+          <path d={dOf(P)} fill="none" stroke={c.locked ? '#d97706' : '#4d34d3'} strokeWidth={1.5}
             strokeDasharray={c.locked ? '4 3' : undefined} vectorEffect="non-scaling-stroke" />
         </g>
       )))}
@@ -191,10 +191,10 @@ export function CellPicks({ cells, gridComputed }) {
 // The Shape Builder's drag box (artboard px): purple to merge, red to split.
 export function ShapeBox({ box }) {
   if (!box || (box.w < 1 && box.h < 1)) return null;
-  const colour = box.split ? '#e5484d' : '#7c3aed';
+  const colour = box.split ? '#e5484d' : '#4d34d3';
   return (
     <g pointerEvents="none" data-noexport="true">
-      <rect x={box.x} y={box.y} width={box.w} height={box.h} fill={box.split ? 'rgba(229,72,77,0.08)' : 'rgba(124,58,237,0.08)'}
+      <rect x={box.x} y={box.y} width={box.w} height={box.h} fill={box.split ? 'rgba(229,72,77,0.08)' : 'rgba(77,52,211,0.08)'}
         stroke={colour} strokeWidth={1.5} strokeDasharray="5 3" vectorEffect="non-scaling-stroke" />
     </g>
   );
