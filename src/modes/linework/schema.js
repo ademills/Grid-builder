@@ -1,7 +1,7 @@
 import { LINEWORK_SYMMETRY } from '../../utils/symmetry';
 import { MASK_SOURCES } from './masks';
 import { OutlinesField } from './OutlinesField';
-import { BUILTIN_SHAPES } from '../../utils/linework/shapeClip';
+import { BUILTIN_SHAPES, shapeLabel } from '../../utils/linework/shapeClip';
 import { PlateSize, DiamondNote, MaskWord, MaskFillSettings, EditLayer, FillWeights } from './schemaFields';
 import { SvgPlates } from './SvgPlatesDialog';
 import { ANGULAR_FILLS, EXPERIMENTAL_FILLS } from './settings';
@@ -41,8 +41,8 @@ const square = (_, ctx) => (ctx.tiling ?? 'square') === 'square';
 const canCross = (_, ctx) => ctx.tiling !== 'triangle';
 const plate = (_, ctx) => ctx.plate;
 const masked = L => L.mask && L.mask !== 'none';
-// Masks that can be cut exactly: Silhouette, and Word laid out in a line.
-const exactable = L => L.mask === 'silhouette' || (L.mask === 'word' && (L.maskSettings?.word?.layout ?? 'line') !== 'scatter');
+// Masks that can be cut exactly: Silhouette, Shape, and Word laid out in a line.
+const exactable = L => L.mask === 'silhouette' || L.mask === 'builtinShape' || (L.mask === 'word' && (L.maskSettings?.word?.layout ?? 'line') !== 'scatter');
 // Shape plates (Plates from SVG): cut to the shape (Cutout) or masked to its cells (Mask).
 const shaped = (L, ctx) => !!ctx?.plate && !!L.shapeClip?.rings?.length;
 const cutout = (L, ctx) => shaped(L, ctx) && (L.shapeMode ?? 'cutout') === 'cutout';
@@ -301,7 +301,16 @@ export const LINEWORK_LAYER_SCHEMA = [
     info: 'Cut a shape, image or word out of the design, or invert it to keep the design only inside the mask.',
     fields: [
       { key: 'mask', label: 'Mask', type: 'select',
-        options: [{ key: 'none', label: 'None' }, ...MASK_SOURCES.map(m => ({ key: m.id, label: m.label }))], surprise: () => 'none' },
+        options: [{ key: 'none', label: 'None' }, { key: 'builtinShape', label: 'Shape' }, ...MASK_SOURCES.map(m => ({ key: m.id, label: m.label }))], surprise: () => 'none' },
+      // Shape: a built-in plate shape as the mask, placed in the layer.
+      { key: 'maskShape', label: 'Shape', type: 'select', showIf: L => L.mask === 'builtinShape', value: L => L.maskShape ?? 'circle',
+        options: BUILTIN_SHAPES.map(k => ({ key: k, label: shapeLabel(k) })) },
+      { key: 'maskShapeSize', label: 'Size', type: 'slider', min: 0.1, max: 1.5, step: 0.01, format: pct, showIf: L => L.mask === 'builtinShape',
+        value: L => L.maskShapeSize ?? 0.8, help: "The shape's size, of the layer's shorter side" },
+      { key: 'maskShapeX', label: 'Offset X', type: 'slider', min: -0.5, max: 0.5, step: 0.01, format: pct, showIf: L => L.mask === 'builtinShape',
+        value: L => L.maskShapeX ?? 0 },
+      { key: 'maskShapeY', label: 'Offset Y', type: 'slider', min: -0.5, max: 0.5, step: 0.01, format: pct, showIf: L => L.mask === 'builtinShape',
+        value: L => L.maskShapeY ?? 0 },
       { key: 'maskMode', label: 'Masked area', type: 'segmented', showIf: masked,
         options: [{ key: 'remove', label: 'Remove' }, { key: 'invert', label: 'Invert' }],
         help: 'Remove: the masked area is left empty. Invert: only the masked area is filled' },
@@ -311,7 +320,7 @@ export const LINEWORK_LAYER_SCHEMA = [
       { key: 'maskOutline', label: 'Outline', type: 'slider', min: 0, max: 1, step: 0.01, format: cells,
         value: L => L.maskOutline ?? 0, showIf: L => exactable(L) && L.maskEdge === 'exact',
         help: 'An outline along the cut, in cells (0: none)' },
-      { key: 'maskShapes', label: 'Shapes', type: 'segmented', showIf: L => masked(L) && !(exactable(L) && L.maskEdge === 'exact'),
+      { key: 'maskShapes', label: 'Shapes', type: 'segmented', showIf: L => masked(L) && L.mask !== 'builtinShape' && !(exactable(L) && L.maskEdge === 'exact'),
         options: [{ key: 'one', label: 'As one' }, { key: 'each', label: 'Each separately' }],
         help: 'Each separately: every separate filled shape gets its own design, centred and mirrored on itself' },
       { key: 'maskWord', type: 'custom', render: MaskWord, showIf: L => L.mask === 'word' },

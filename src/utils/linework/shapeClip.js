@@ -178,23 +178,113 @@ export const isShapePlate = (cfg) => !!cfg?.shapeClip?.rings?.length;
 // Built-in plate shapes (v1.15.1): rings in the plate's own box, as an SVG
 // shape plate's are, so they stretch to the plate's sides and are cut out
 // exactly. Square and Diamond stay plain plates.
+//
+// A shape is one ring, or (the geometric shapes, v1.16.2) { add, cut }:
+// rings unioned, then rings taken away, so it may have bites and holes.
+const disc = (cx, cy, r, n = 96) =>
+  Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
+const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+// An arc's points about (cx, cy), from angle a0 to a1 (radians, y down).
+const arc = (cx, cy, r, a0, a1, n = 48) =>
+  Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
+const PI = Math.PI;
+// A ring turned a quarter turn clockwise (y down) k times about the centre.
+const quarterTurn = (ring, k) => ring.map(([x, y]) => { let p = [x, y]; for (let i = 0; i < k; i++) p = [-p[1], p[0]]; return p; });
+
 const BUILTIN = {
-  circle: () => Array.from({ length: 96 }, (_, i) => { const a = (i / 96) * Math.PI * 2; return [0.5 * Math.cos(a), 0.5 * Math.sin(a)]; }),
+  circle: () => disc(0, 0, 0.5),
   hexagon: () => [[-0.5, 0], [-0.25, -0.5], [0.25, -0.5], [0.5, 0], [0.25, 0.5], [-0.25, 0.5]],
   octagon: () => { const t = 0.5 * Math.tan(Math.PI / 8); return [[-t, -0.5], [t, -0.5], [0.5, -t], [0.5, t], [t, 0.5], [-t, 0.5], [-0.5, t], [-0.5, -t]]; },
   triangle: () => [[0, -0.5], [0.5, 0.5], [-0.5, 0.5]],
+  // Geometric shapes: full, compact silhouettes, after shapes.gallery.
+  // A disc with a round hole.
+  ring: () => ({ add: [disc(0, 0, 0.5)], cut: [disc(0, 0, 0.2)] }),
+  // A half disc on a square: a tombstone arch.
+  arch: () => ({ add: [[...arc(0, 0, 0.5, PI, 2 * PI), [0.5, 0.5], [-0.5, 0.5]]] }),
+  // A square with two opposite corners rounded right in.
+  leaf: () => ({ add: [[...arc(0, 0, 0.5, PI, 1.5 * PI), [0.5, -0.5], ...arc(0, 0, 0.5, 0, 0.5 * PI), [-0.5, 0.5]]] }),
+  // A quarter disc, its corner at the bottom left.
+  quadrant: () => ({ add: [[[-0.5, 0.5], [-0.5, -0.5], ...arc(-0.5, 0.5, 1, 1.5 * PI, 2 * PI)]] }),
+  // Four quarter discs turning about a small hub.
+  pinwheel: () => ({
+    add: [0, 1, 2, 3].map(k => quarterTurn([[0, -0.5], [0, 0], ...arc(0, -0.5, 0.5, 0.5 * PI, PI)], k)).concat([disc(0, 0, 0.12)]),
+  }),
+  // Four round lobes.
+  quatrefoil: () => ({ add: [[0.25, 0], [0, 0.25], [-0.25, 0], [0, -0.25]].map(([x, y]) => disc(x, y, 0.25)).concat([rect(-0.2, -0.2, 0.2, 0.2)]) }),
+  // A disc with eight scalloped lobes.
+  scallop: () => ({
+    add: [disc(0, 0, 0.37), ...Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * 2 * PI; return disc(0.37 * Math.cos(a), 0.37 * Math.sin(a), 0.13, 48); })],
+  }),
+  // A chunky four-pointed star: a square with round bites from its corners.
+  sparkle: () => ({ add: [rect(-0.5, -0.5, 0.5, 0.5)], cut: [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => disc(0.6 * sx, 0.6 * sy, 0.45)) }),
+  // A square-armed plus, its inside corners rounded.
+  plus: () => {
+    const w = 0.2, f = 0.14;
+    const sq = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
+    const box = (ax, ay, bx, by) => rect(Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by));
+    return {
+      add: [rect(-w, -0.5, w, 0.5), rect(-0.5, -w, 0.5, w), ...sq.map(([sx, sy]) => box(sx * w, sy * w, sx * (w + f), sy * (w + f)))],
+      cut: sq.map(([sx, sy]) => disc(sx * (w + f), sy * (w + f), f, 48)),
+    };
+  },
+  // A square with round bites from its left and right sides.
+  spool: () => ({ add: [rect(-0.5, -0.5, 0.5, 0.5)], cut: [disc(-0.5, 0, 0.28), disc(0.5, 0, 0.28)] }),
 };
 export const BUILTIN_SHAPES = Object.keys(BUILTIN);
+// The original four, then the geometric ones, for the Shape menu.
+export const GEOMETRIC_SHAPES = BUILTIN_SHAPES.slice(4);
 const builtinCache = new Map();
-// The points are kept exact (a union here would snap them to Clipper's
-// grid, a hundredth of the plate), wound as unionRings winds a solid.
+const scaleRings = (rings, k) => rings.map(r => r.map(([x, y]) => [x * k, y * k]));
+// A single ring's points are kept exact (a union here would snap them to
+// Clipper's grid, a hundredth of the plate), wound as unionRings winds a
+// solid. { add, cut } shapes are worked out a thousand times bigger, so
+// their points land on a hundred-thousandth of the plate.
 export function builtinShapeRings(shape) {
   if (!BUILTIN[shape]) return null;
   if (!builtinCache.has(shape)) {
-    const ring = BUILTIN[shape]();
-    const big = ring.map(([x, y]) => [x * 1000, y * 1000]);
-    const solid = Clipper.Orientation(toPath(unionRings([big])[0]));
-    builtinCache.set(shape, [Clipper.Orientation(toPath(big)) === solid ? ring : ring.slice().reverse()]);
+    const def = BUILTIN[shape]();
+    if (Array.isArray(def)) {
+      const big = def.map(([x, y]) => [x * 1000, y * 1000]);
+      const solid = Clipper.Orientation(toPath(unionRings([big])[0]));
+      builtinCache.set(shape, [Clipper.Orientation(toPath(big)) === solid ? def : def.slice().reverse()]);
+    } else {
+      // Each ring is made a solid on its own first, whichever way it was
+      // drawn, so overlaps add up rather than cancel.
+      const solids = (rs) => unionRings(scaleRings(rs, 1000).flatMap(r => unionRings([r])));
+      let rings = solids(def.add);
+      if (def.cut?.length) rings = subtractRings(rings, solids(def.cut));
+      builtinCache.set(shape, scaleRings(rings, 1 / 1000));
+    }
   }
   return builtinCache.get(shape);
+}
+
+// The built-in shapes' names, for menus.
+export const shapeLabel = (key) => key[0].toUpperCase() + key.slice(1);
+
+// A Shape region mask (mask 'builtinShape'): a built-in shape with equal
+// sides, maskShapeSize of the layer's shorter side, moved maskShapeX / Y of
+// its width / height from its centre. Rings in the layer's frame (lw × lh,
+// centred on 0), or null.
+export function shapeMaskRings(cfg, lw, lh) {
+  const rings = builtinShapeRings(cfg.maskShape ?? 'circle');
+  if (!rings) return null;
+  const side = Math.max(0.05, cfg.maskShapeSize ?? 0.8) * Math.min(lw, lh);
+  const cx = (cfg.maskShapeX ?? 0) * lw, cy = (cfg.maskShapeY ?? 0) * lh;
+  return rings.map(r => r.map(([x, y]) => [cx + x * side, cy + y * side]));
+}
+
+// The cells of a cols × rows grid (laid at ox, oy, cells cw × ch) whose
+// centres fall inside the shape (invert) or outside it (remove): a Set of
+// "col,row", as a region mask's.
+export function cellsByCentre(shape, { cols, rows, ox, oy, cw, ch, invert }) {
+  const paths = shape.map(toPath);
+  const out = new Set();
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const pt = { X: Math.round((ox + (i + 0.5) * cw) * S), Y: Math.round((oy + (j + 0.5) * ch) * S) };
+    // Inside an odd number of rings: in a solid and not in its hole.
+    const inside = paths.reduce((n, p) => n + (Clipper.PointInPolygon(pt, p) !== 0 ? 1 : 0), 0) % 2 === 1;
+    if (inside === !!invert) out.add(`${i},${j}`);
+  }
+  return out;
 }

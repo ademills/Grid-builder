@@ -78,6 +78,10 @@ export const lineworkLayerDefaults = (over = {}) => ({
   // Word masks) cuts the lines to the mask's traced outline, with an outline
   // maskOutline cells wide along the cut (compose.js cutToMask).
   maskEdge: 'cells', maskOutline: 0,
+  // mask 'builtinShape': a built-in plate shape (shapeClip.js) as the mask,
+  // equal-sided, maskShapeSize of the layer's shorter side, moved
+  // maskShapeX / Y of the layer's width / height from its centre.
+  maskShape: 'circle', maskShapeSize: 0.8, maskShapeX: 0, maskShapeY: 0,
   // Shape plates (made by Plates from SVG; utils/linework/shapeClip.js):
   // shapeClip { rings } is the shape in the plate's box, or null for a
   // plain plate. shapeMode 'cutout' cuts the plate to the shape exactly

@@ -62,7 +62,7 @@ import { svgLength, toArt } from './utils/units';
 import { radialOn, radialSvg, wedgePoints, pointsToPath } from './utils/kaleidoscope';
 import { composeLinework, lineworkGridCells, baseFrame as lineworkBaseFrame, CELL as LINEWORK_CELL, plateBoxes, plateOffsetFor } from './utils/linework/compose';
 import { hitPlate, handlesOf, snapMove, snappedOffset, resizeBox } from './utils/linework/plateDrag';
-import { isShapePlate, shapeMaskSettings } from './utils/linework/shapeClip';
+import { isShapePlate, shapeMaskSettings, GEOMETRIC_SHAPES } from './utils/linework/shapeClip';
 import { colourItems as lineworkColours } from './utils/linework/colour';
 import { pathD, contoursBounds } from './utils/linework/geometry';
 import { computeLineworkMask, layerMaskSettings } from './modes/linework/masks';
@@ -2166,7 +2166,7 @@ export function DocumentEditor({ mode: appMode }) {
       let size = (gridComputed?.cols ?? 12) * pick([0.55, 0.65, 0.7]);
       for (let i = 0, n = pick([0, 1, 1, 2, 2, 3]); i < n; i++) {
         layers.push(roll({
-          ...newPlate(layers), size: Math.round(size * 2) / 2, shape: pick(['square', 'square', 'diamond', 'circle', 'hexagon', 'octagon', 'triangle']), ox: 0, oy: 0,
+          ...newPlate(layers), size: Math.round(size * 2) / 2, shape: r() < 0.3 ? pick(GEOMETRIC_SHAPES) : pick(['square', 'square', 'diamond', 'circle', 'hexagon', 'octagon', 'triangle']), ox: 0, oy: 0,
           scale: pick([1, 1, 0.75, 0.5]), edgeExit: 0,
         }, true));
         size *= pick([0.5, 0.6]);

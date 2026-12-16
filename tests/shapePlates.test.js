@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { lineworkLayerDefaults, createLineworkSettings, platesFromShapes, fitPlates, mergeLineworkSettings } from '../src/modes/linework/settings';
 import { colourItems } from '../src/utils/linework/colour';
 import { composeLinework, CELL } from '../src/utils/linework/compose';
-import { contourRings, unionRings, insetRings, ringsArea, shapeCutter } from '../src/utils/linework/shapeClip';
+import { contourRings, unionRings, insetRings, ringsArea, shapeCutter, builtinShapeRings, GEOMETRIC_SHAPES } from '../src/utils/linework/shapeClip';
+import ClipperLib from 'clipper-lib';
 
 const boundsOf = (items) => {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -235,6 +236,55 @@ describe('Built-in plate shapes', () => {
     const b = boundsOf(items);
     expect(b.x0).toBeGreaterThanOrEqual(3 * CELL - 1e-6);
     expect(b.x1).toBeLessThanOrEqual(9 * CELL + 1e-6);
+  });
+
+  it.each([
+    ['ring', 36 * Math.PI * (0.25 - 0.04)], ['arch', 36 * (0.5 + Math.PI / 8)], ['leaf', 36 * (0.5 + Math.PI / 8)], ['quadrant', 36 * Math.PI / 4],
+  ])('cut a %s plate to its shape', (shape, want) => {
+    expect(groundArea(compose(shape))).toBeCloseTo(want, 0);
+  });
+
+  it.each(GEOMETRIC_SHAPES)('make %s one full solid inside the box', (shape) => {
+    const rings = builtinShapeRings(shape);
+    const solids = rings.filter(r => ClipperLib.Clipper.Orientation(r.map(([x, y]) => ({ X: x * 1e5, Y: y * 1e5 }))));
+    expect(solids).toHaveLength(1);
+    const area = ringsArea(rings.map(r => r.map(([x, y]) => [x * 100, y * 100]))) / 1e4;
+    expect(area).toBeGreaterThan(0.5);
+    expect(area).toBeLessThan(1);
+    for (const r of rings) for (const [x, y] of r) {
+      expect(Math.abs(x)).toBeLessThanOrEqual(0.5 + 1e-4);
+      expect(Math.abs(y)).toBeLessThanOrEqual(0.5 + 1e-4);
+    }
+    // And the plate is cut to it.
+    expect(groundArea(compose(shape))).toBeCloseTo(36 * area, 0);
+  });
+
+  it('mask any layer to a built-in shape, by cells or exactly', () => {
+    // The lines (a mask leaves the ground, Edge and Frame as they are).
+    const lines = it => it.layer === 0 && it.kind !== 'ground' && it.kind !== 'shadow' && !/:(edge|frame)$/.test(it.key);
+    const base = (over) => composeLinework({
+      ...createLineworkSettings(),
+      layers: [lineworkLayerDefaults({ seed: 1, mask: 'builtinShape', maskShape: 'ring', maskShapeSize: 1, maskMode: 'invert', ...over })],
+    }, { cols: 12, rows: 12 }).items.filter(lines);
+    const all = composeLinework({ ...createLineworkSettings(), layers: [lineworkLayerDefaults({ seed: 1 })] }, { cols: 12, rows: 12 })
+      .items.filter(lines);
+    const inkArea = items => ringsArea(unionRings(items.flatMap(it => contourRings(it.contours))));
+    const cells = base({}), exact = base({ maskEdge: 'exact' }), removed = base({ maskMode: 'remove', maskEdge: 'exact' });
+    expect(cells.length).toBeGreaterThan(0);
+    expect(inkArea(cells)).toBeLessThan(inkArea(all));
+    // Exact: nothing past the ring's outer edge, nothing in its hole.
+    const R = 6 * CELL, mid = [6 * CELL, 6 * CELL];
+    for (const [x, y] of exact.flatMap(it => contourRings(it.contours)).flat()) {
+      const d = Math.hypot(x - mid[0], y - mid[1]);
+      expect(d).toBeLessThanOrEqual(R + 1);
+      expect(d).toBeGreaterThanOrEqual(R * 0.4 - 1);
+    }
+    // Remove: nothing left inside the ring's band.
+    expect(removed.length).toBeGreaterThan(0);
+    for (const [x, y] of removed.flatMap(it => contourRings(it.contours)).flat()) {
+      const d = Math.hypot(x - mid[0], y - mid[1]);
+      expect(d > R * 0.42 && d < R * 0.98).toBe(false);
+    }
   });
 
   it('outline a built-in shape along it', () => {

@@ -4,6 +4,7 @@ import { SettingsForm } from '../../panels/schema';
 import { PLATE_ASPECTS, plateCells, ANGULAR_FILLS } from './settings';
 import { MASK_SOURCES, layerMaskSettings } from './masks';
 import styles from '../../panels/Panel.module.css';
+import { GEOMETRIC_SHAPES, shapeLabel } from '../../utils/linework/shapeClip';
 
 // Custom rows for the Linework settings schemas (schema.js). Each takes
 // { values, set, ctx } — the layer (or document settings) being edited.
@@ -48,7 +49,8 @@ export function PlateSize({ values: L, set, ctx }) {
   return (
     <>
       {/* A shape plate (Plates from SVG) keeps to its SVG shape. Circle,
-          hexagon, octagon and triangle fill the plate's box, cut out exactly. */}
+          hexagon, octagon, triangle and the geometric shapes fill the
+          plate's box, cut out exactly. */}
       {!L.shapeClip?.rings?.length && (
         <Row label="Shape">
           <select className={styles.select} value={L.shape ?? 'square'} onChange={e => set({ shape: e.target.value })}>
@@ -56,6 +58,9 @@ export function PlateSize({ values: L, set, ctx }) {
               ['square', equal ? 'Square' : 'Upright'], ['diamond', 'Diamond'], ['circle', equal ? 'Circle' : 'Ellipse'],
               ['hexagon', 'Hexagon'], ['octagon', 'Octagon'], ['triangle', 'Triangle'],
             ].map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            <optgroup label="Geometric">
+              {GEOMETRIC_SHAPES.map(key => <option key={key} value={key}>{shapeLabel(key)}</option>)}
+            </optgroup>
           </select>
         </Row>
       )}

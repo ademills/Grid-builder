@@ -17,7 +17,7 @@ import { circuitLayer, replicateBundles } from './circuit';
 import { cellCircuitLayer, cellCircuitSize } from './cellCircuit';
 import { continuousLayer } from './continuous';
 import { tilingCells } from './tilings';
-import { shapeCutter, shapeSubtracter, cellsForShape, shapeInPlate, intersectRings, insetRings, subtractRings, ringsContours, isShapePlate, builtinShapeRings } from './shapeClip';
+import { shapeCutter, shapeSubtracter, cellsForShape, shapeInPlate, intersectRings, insetRings, subtractRings, ringsContours, isShapePlate, builtinShapeRings, shapeMaskRings, cellsByCentre } from './shapeClip';
 import {
   add, sub, inset, clipToPlanes, halfPlanesOf, rectPoly, polyContour, mapContour,
   SYM_OPS, SYM_DOMAIN, fitSymmetry, applyLinear, contoursBounds, roundedRectPoly, hash,
@@ -343,6 +343,8 @@ export function composeLinework(settings, grid, { maskFor = () => null, maskShap
   // An exact mask's outline in the layer's own frame, or null.
   const exactFor = (cfg, li, lw, lh) => {
     if (cfg.maskEdge !== 'exact' || !masked(cfg) || cfg.mask === 'shape') return null;
+    // A built-in Shape mask is worked out here, already in the layer's frame.
+    if (cfg.mask === 'builtinShape') return shapeMaskRings(cfg, lw, lh);
     const rings = maskShapeFor(li, lw, lh);
     return rings?.length ? rings.map(r => r.map(([x, y]) => [x * lw, y * lh])) : null;
   };
@@ -355,11 +357,23 @@ export function composeLinework(settings, grid, { maskFor = () => null, maskShap
     return cellsForShape(shape, { cols, rows, cw, ch, ox: g ? -cols * g / 2 : -lw / 2, oy: g ? -rows * g / 2 : -lh / 2, invert: cfg.maskMode === 'invert' });
   };
 
+  // A built-in Shape mask by cells: those whose centres it holds (Invert)
+  // or doesn't (Remove).
+  const shapeMaskCells = (cfg, lw, lh) => (cols, rows) => {
+    const shape = shapeMaskRings(cfg, lw, lh);
+    if (!shape) return null;
+    const C = CELL * (cfg.scale ?? 1);
+    const g = gridded(cfg) ? cellOf(cfg, C) : null;
+    const cw = g ?? lw / cols, ch = g ?? lh / rows;
+    return cellsByCentre(shape, { cols, rows, cw, ch, ox: g ? -cols * g / 2 : -lw / 2, oy: g ? -rows * g / 2 : -lh / 2, invert: cfg.maskMode === 'invert' });
+  };
+
   const layerRuns = (cfg, li, lw, lh, tag) => {
     const exact = exactFor(cfg, li, lw, lh);
-    const keep = exact ? exactCells(cfg, exact, lw, lh) : keptFor(cfg, li);
+    const builtinMask = masked(cfg) && cfg.mask === 'builtinShape';
+    const keep = exact ? exactCells(cfg, exact, lw, lh) : builtinMask ? shapeMaskCells(cfg, lw, lh) : keptFor(cfg, li);
     const whole = { cfg, tag, lw, lh, c: [0, 0], maskAt: keep, owns: () => true, exact };
-    if (!masked(cfg) || cfg.maskShapes !== 'each' || exact) return [whole];
+    if (!masked(cfg) || cfg.maskShapes !== 'each' || exact || builtinMask) return [whole];
     // The grid the layer reads its mask on (as in runLayer): bundles, or cells.
     const C = CELL * (cfg.scale ?? 1);
     const circuit = gridded(cfg);
