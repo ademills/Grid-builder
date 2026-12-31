@@ -1,5 +1,6 @@
 import { useMemo, useCallback } from 'react';
 import { PALETTES } from '../utils/colorize';
+import { isEven, shares } from '../utils/mix';
 import { useDocField } from '../store/useDocField';
 
 // The document's colour state: mode, swatches (shape colours) and block
@@ -30,6 +31,14 @@ export function useColorPalette() {
     return active.length ? active : shapeColors.map(c => c.hex);
   }, [shapeColors]);
 
+  // Each palette colour's share in Random, or null while they're even.
+  const [colourMix] = useDocField('colourMix');
+  const paletteMix = useMemo(() => {
+    const active = shapeColors.filter(c => c.enabled);
+    const ids = (active.length ? active : shapeColors).map(c => c.id);
+    return isEven(colourMix, ids) ? null : shares(colourMix, ids);
+  }, [shapeColors, colourMix]);
+
   const activeBgColors = useMemo(
     () => bgColors.filter(c => c.enabled).map(c => c.hex),
     [bgColors]
@@ -40,7 +49,7 @@ export function useColorPalette() {
     paletteKey, setPaletteKey, handlePaletteKeyChange,
     shapeColors, setShapeColors,
     bgColors, setBgColors,
-    effectivePalette,
+    effectivePalette, paletteMix,
     activeBgColors,
   };
 }

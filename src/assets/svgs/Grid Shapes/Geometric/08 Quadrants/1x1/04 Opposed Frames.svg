@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Opposed Frames</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 0 250 0 250 250 0 250ZM62.5 62.5 187.5 62.5 187.5 187.5 62.5 187.5Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M250 250 500 250 500 500 250 500ZM312.5 312.5 437.5 312.5 437.5 437.5 312.5 437.5Z"/>
+  </g>
+</svg>

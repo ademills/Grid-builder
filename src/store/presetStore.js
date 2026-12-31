@@ -10,10 +10,11 @@ import { FILLS_BY_ID } from '../modes/gridBuilder/fills';
 const KEY = 'mps-presets';
 
 // The document fields a preset keeps, by mode. Images aren't kept.
-const COMMON = ['gridSettings', 'shapeColors', 'paletteKey', 'bgColors', 'canvasBg', 'colorMode',
+const COMMON = ['gridSettings', 'shapeColors', 'paletteKey', 'bgColors', 'canvasBg', 'colorMode', 'colourMix',
   'gradientSettings', 'meshSettings', 'colorTempShift', 'blendMode'];
 const BY_MODE = {
-  gridBuilder: ['activeFill', 'maxScale', 'scaleFreq', 'fillOpacity', 'shapeStroke', 'enabledAssetIds', 'activeLayoutId'],
+  gridBuilder: ['activeFill', 'maxScale', 'scaleFreq', 'fillOpacity', 'shapeStroke', 'enabledAssetIds', 'activeLayoutId',
+    'shapeFit', 'shapeColours', 'shapeTurns', 'shapeMix', 'mergeShapes'],
   knotwork: ['knotworkSettings'],
   linework: ['lineworkSettings'],
 };

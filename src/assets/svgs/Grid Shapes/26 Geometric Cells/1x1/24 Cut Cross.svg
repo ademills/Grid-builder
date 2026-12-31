@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Cut Cross</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 0 170 0 170 170 0 170ZM330 0 500 0 500 170 330 170ZM0 330 170 330 170 500 0 500ZM330 330 500 330 500 500 330 500Z"/>
+  </g>
+</svg>

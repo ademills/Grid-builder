@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Disc on Peak</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M350 100C350 155.25 305.25 200 250 200 194.75 200 150 155.25 150 100 150 44.75 194.75 0 250 0 305.25 0 350 44.75 350 100Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M0 500 250 200 500 500Z"/>
+  </g>
+</svg>

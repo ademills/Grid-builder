@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Light Trails</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0.03 499.97 299.99 0.03 379.98 0.03 150.01 499.97ZM225 499.97 439.98 0.03 499.97 0.03 379.98 499.97Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M0.03 150.01 175.01 100.02 115.02 190.01 0.03 240Z"/>
+  </g>
+</svg>

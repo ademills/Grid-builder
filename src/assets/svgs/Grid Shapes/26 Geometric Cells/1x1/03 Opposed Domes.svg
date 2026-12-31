@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Opposed Domes</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M500 0C500 138.05 388.05 250 250 250C111.95 250 0 138.05 0 0Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M0 500C0 361.95 111.95 250 250 250C388.05 250 500 361.95 500 500Z"/>
+  </g>
+</svg>

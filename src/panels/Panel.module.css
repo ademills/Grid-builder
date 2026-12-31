@@ -1692,6 +1692,10 @@ input[type='range']:not(:disabled) + .sliderVal:hover {
 .tagChipActive { background: var(--chrome-accent); border-color: transparent; color: var(--chrome-on-accent); }
 
 .shapeEditor {
+  position: sticky;
+  top: 8px;
+  z-index: 3;
+  background: var(--chrome-bg);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1710,6 +1714,9 @@ input[type='range']:not(:disabled) + .sliderVal:hover {
   flex: 1;
   min-width: 0;
 }
+
+
+.shapeEditorRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
 .shapeEditorActions { display: flex; flex-direction: column; gap: 4px; }
 
@@ -1853,3 +1860,34 @@ input[type='range']:not(:disabled) + .sliderVal:hover {
   border-radius: var(--r-sm);
 }
 .svgPlatesName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Shares of a mix: colours in Random, shape sets and shapes (MixRow.jsx) */
+.mixRow { display: flex; align-items: center; gap: 7px; min-height: 26px; }
+.mixLabel { flex: 0 0 34%; min-width: 0; font-size: 11.5px; color: var(--chrome-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mixRowEven .mixLabel,
+.mixRowEven .sliderVal,
+.mixRowEven .mixName { color: var(--chrome-text-dim); }
+.mixRowColour .mixLabel { display: none; }
+.mixRowShort .mixLabel { flex: none; }
+.mixRow .sliderVal { flex: none; width: 34px; min-width: 0; }
+.mixReset {
+  flex: none;
+  width: 14px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--chrome-text-dim);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.mixReset:hover { color: var(--chrome-text); }
+.mixOpen { flex: none; width: 12px; padding: 0; border: none; background: none; color: var(--chrome-text-dim); cursor: pointer; }
+.mixName { max-width: 100%; padding: 0; border: none; background: none; color: inherit; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.mixName i { font-style: normal; color: var(--chrome-text-dim); }
+.mixSection { padding: 0 12px; }
+.mixShapes { padding: 2px 0 8px 19px; }
+.mixShapes img { width: 20px; height: 20px; object-fit: contain; flex: none; }
+.colourMix { margin: 6px 0 10px; }
+.mixBar { display: flex; height: 8px; margin: 4px 0; border-radius: var(--r-xs); overflow: hidden; }
+.mixBar > span { flex: 0 0 0; min-width: 0; }

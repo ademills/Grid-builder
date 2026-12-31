@@ -1,11 +1,11 @@
 import { useState, useCallback, useEffect } from 'react';
-import { assetById } from '../utils/assetRegistry';
+import { withArt } from '../shapes/blocks';
 import { useDocumentStore } from '../store/documentStore';
 import { SETTINGS_IDLE_MS, isUndoableField, settingsLabel, foldSettingsStep, userActiveSince, onUserInput } from './settingsHistory';
 
 const HISTORY_LIMIT = 100;
 
-// Strip svgContent before storing — re-hydrate from the asset map on restore.
+// Strip svgContent before storing — made again from the shape on restore.
 // This saves ~90% of memory per history entry since SVG strings can be large.
 const compress = (blocks) => blocks.map(b => {
   if (!('svgContent' in b)) return b;
@@ -14,11 +14,7 @@ const compress = (blocks) => blocks.map(b => {
   return rest;
 });
 
-const hydrate = (blocks) => blocks.map(b => {
-  if (!b.assetId) return b;
-  const asset = assetById(b.assetId);
-  return { ...b, svgContent: asset?.svgContent ?? '' };
-});
+const hydrate = (blocks) => blocks.map(b => (b.assetId ? withArt(b) : b));
 
 // An entry is { blocks, fields?, label, at }. `fields` holds the values other
 // document fields had before the step (e.g. a Surprise Me fill also changes

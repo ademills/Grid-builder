@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Cut Spark</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M200 0L300 0Q300 200 500 200L500 300Q300 300 300 500L200 500Q200 300 0 300L0 200Q200 200 200 0ZM250 187.5 312.5 250 250 312.5 187.5 250Z"/>
+  </g>
+</svg>

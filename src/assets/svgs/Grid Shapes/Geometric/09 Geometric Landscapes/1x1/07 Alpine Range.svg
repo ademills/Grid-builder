@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Alpine Range</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 500 75 125 150 500ZM350 500 425 125 500 500Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M150 500 250 0 350 500Z"/>
+  </g>
+</svg>

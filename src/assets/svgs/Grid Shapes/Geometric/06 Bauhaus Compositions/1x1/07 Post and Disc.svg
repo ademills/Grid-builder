@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Post and Disc</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 0 125 0 125 500 0 500Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M500 250C500 353.55 416.05 437.5 312.5 437.5 208.95 437.5 125 353.55 125 250 125 146.45 208.95 62.5 312.5 62.5 416.05 62.5 500 146.45 500 250Z"/>
+  </g>
+</svg>

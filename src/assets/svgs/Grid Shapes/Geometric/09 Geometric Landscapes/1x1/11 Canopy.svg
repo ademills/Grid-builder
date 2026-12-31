@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Canopy</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M425 175C425 271.65 346.65 350 250 350 153.35 350 75 271.65 75 175 75 78.35 153.35 0 250 0 346.65 0 425 78.35 425 175Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M200 350 300 350 300 500 200 500Z"/>
+  </g>
+</svg>

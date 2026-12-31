@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Diagonal Slice</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M123.05 34.65C221.2 -23.25 346.2 -7.35 426.8 73.2C507.35 153.8 523.25 278.8 465.35 376.95Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M426.8 426.8C329.15 524.4 170.85 524.4 73.2 426.8C-24.4 329.15 -24.4 170.85 73.2 73.2Z"/>
+  </g>
+</svg>

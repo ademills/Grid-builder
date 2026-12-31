@@ -1,5 +1,7 @@
 import { createDefaultDocState } from './docDefaults';
 import { assetById } from '../utils/assetRegistry';
+import { withArt } from '../shapes/blocks';
+import { DEFAULT_ENABLED_IDS } from '../builtinAssets';
 import { useShapeStore, isUserShape } from './shapeStore';
 import { mergeEffects } from '../effects/effectDefs';
 import { meanderCornerSettings } from '../utils/knotworkCompose';
@@ -26,15 +28,11 @@ const MERGED_FIELDS = new Set([
   'voronoiSettings', 'spiralSettings', 'flowFieldSettings', 'fractalSettings', 'mondrianSettings',
   'goldenSettings', 'knotworkSettings', 'backdropSettings',
   'paletteExtractSettings', 'fillOpacity', 'guides', 'groupNames', 'organicSettings', 'silhouetteSettings',
-  'shapeStroke', 'regionSettings',
+  'shapeStroke', 'regionSettings', 'shapeFit', 'shapeColours', 'shapeTurns', 'shapeMix',
 ]);
 
-function hydrateBlocks(blocks, fileShapes = {}) {
-  return (blocks ?? []).map(b => {
-    if (b.svgContent || !b.assetId) return b;
-    const asset = assetById(b.assetId) ?? fileShapes[b.assetId];
-    return { ...b, svgContent: asset?.svgContent ?? '' };
-  });
+function hydrateBlocks(blocks) {
+  return (blocks ?? []).map(b => (b.svgContent || !b.assetId ? b : withArt(b)));
 }
 
 // The user shapes a document uses, to save with it.
@@ -115,7 +113,10 @@ export function parseProject(text) {
   state.enabledAssetIds = new Set(fields.enabledAssetIds ?? [...state.enabledAssetIds]);
   // Shapes the file brought join this machine's library.
   if (fields.userShapes) useShapeStore.getState().adoptShapes(fields.userShapes);
-  state.placedBlocks = hydrateBlocks(state.placedBlocks, fields.userShapes);
+  state.placedBlocks = hydrateBlocks(state.placedBlocks);
+  // Shapes that no longer exist (the SVG set before v1.17) leave nothing to
+  // fill with: start from the defaults instead.
+  if (state.enabledAssetIds.size && ![...state.enabledAssetIds].some(assetById)) state.enabledAssetIds = new Set(DEFAULT_ENABLED_IDS);
   state.effects = mergeEffects(fields.effects);
   state.viewTransform = null;
   return { mode, name, state };

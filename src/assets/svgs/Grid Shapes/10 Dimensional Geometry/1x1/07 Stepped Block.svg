@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Stepped Block</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M18.15 360.8 18.15 195.9 136.65 262.9 136.65 108.3 260.3 180.45 260.3 499.9Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M260.3 180.45 481.85 51.65 481.85 371.1 260.3 499.9Z"/>
+    <path fill="#009D91" fill-rule="evenodd" d="M136.65 108.3 358.2 0.1 481.85 51.65 260.3 180.45Z"/>
+  </g>
+</svg>

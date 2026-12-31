@@ -1,10 +1,8 @@
-import { assetById } from '../utils/assetRegistry';
-
 // Main-thread side of workers/fillWorker.js. Shapes travel to the worker as
-// footprints only ({ id, name, cols, rows }); the SVG markup is re-attached
-// to the returned blocks here, so messages stay small.
+// footprints only ({ id, name, cols, rows, weight }), so messages stay small; the
+// returned blocks get their artwork from dressBlocks (shapes/blocks.js).
 
-const footprint = ({ id, name, cols, rows }) => ({ id, name, cols, rows });
+const footprint = ({ id, name, cols, rows, weight }) => ({ id, name, cols, rows, weight });
 const strip = (b) => { const r = { ...b }; delete r.svgContent; return r; };
 
 let worker = null;
@@ -29,7 +27,7 @@ function getWorker() {
   return worker;
 }
 
-// Resolves to { blocks } (with svgContent) or { error }.
+// Resolves to { blocks } (without svgContent) or { error }.
 // packSeed: when set, the fill's random choices (which shape goes where)
 // come from this seed, so the same settings give the same layout.
 // regionPlan (Colour Regions): [{ cells: ["c,r"], assets, maxScale, scaleFreq }].
@@ -46,7 +44,7 @@ export function runFillInWorker({ fillId, settings, grid, assets, imagePixels, l
   return new Promise((resolve) => {
     pending.set(id, (res) => {
       if (res.error) { resolve({ error: res.error }); return; }
-      resolve({ blocks: res.blocks.map(b => ({ ...b, svgContent: assetById(b.assetId)?.svgContent ?? b.svgContent ?? '' })) });
+      resolve({ blocks: res.blocks });
     });
     getWorker().postMessage({ id, request });
   });

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Offset Columns</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 0 125 0 125 375 0 375ZM375 125 500 125 500 500 375 500Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M187.5 62.5 312.5 62.5 312.5 437.5 187.5 437.5Z"/>
+  </g>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Triangle and Disc</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 500 250 0 500 500ZM330 340C330 384.2 294.2 420 250 420 205.8 420 170 384.2 170 340 170 295.8 205.8 260 250 260 294.2 260 330 295.8 330 340Z"/>
+  </g>
+</svg>

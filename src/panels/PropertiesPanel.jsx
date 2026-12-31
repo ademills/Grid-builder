@@ -2,10 +2,14 @@ import { useState } from 'react';
 import { PRESETS } from '../gridPresets';
 import { useDocField } from '../store/useDocField';
 import { useEditor, useDocSettings } from '../editor/EditorContext';
-import { Stepper, Toggle, InfoTip, Section, Segmented } from './controls';
+import { Stepper, Toggle, InfoTip, Section, Segmented, Chips } from './controls';
 import { SwatchColourField } from './SwatchColourField';
 import { SettingsForm } from './schema';
 import { LINEWORK_GRID_SCHEMA, LINEWORK_LINES_SCHEMA } from '../modes/linework/schema';
+import { useAllAssets } from '../utils/assetRegistry';
+import { FITS } from '../shapes/blocks';
+import { fillsAt, kindOf } from '../shapes/geometry';
+import { JOINS } from '../utils/shapeStroke';
 import { evalNumber } from '../utils/numberExpr';
 import { UNITS, UNIT_KEYS, fromArt, toArt, typedToUnit, formatLength } from '../utils/units';
 import styles from './Panel.module.css';
@@ -26,6 +30,69 @@ function lineWidthInfo(mode, cellSize, lw, units) {
     return <> · lines {formatLength(w, units, { fine: true })}</>;
   }
   return null;
+}
+
+const FIT_LABELS = { contained: 'Contained', edge: 'Edge', cropped: 'Cropped' };
+const RATIO_LABELS = { half: 'Half', thirds: 'Thirds', quarters: 'Quarters' };
+
+// How Grid Pattern sizes, splits, joins and merges its shapes (shapes/blocks.js).
+function ShapeFitRows() {
+  const [fit, setFit] = useDocSettings('shapeFit');
+  const [mergeShapes, setMergeShapes] = useDocField('mergeShapes');
+  const [enabled] = useDocField('enabledAssetIds');
+  const assets = useAllAssets();
+  // At least one of a set of switches stays on.
+  const chips = (key, labels) => (
+    <Chips options={Object.entries(labels)} value={Object.keys(labels).filter(k => fit[key][k])}
+      onChange={on => on.length && setFit({ [key]: Object.fromEntries(Object.keys(labels).map(k => [k, on.includes(k)])) })} />
+  );
+  const sized = assets.filter(a => a.shape && enabled.has(a.id) && kindOf(a) === 'size');
+  const solid = (pct) => sized.filter(a => fillsAt(a) <= pct).map(a => a.name.toLowerCase());
+  const full = fit.modes.cropped ? solid(fit.crop) : fit.modes.edge ? solid(100) : [];
+  const slider = (key, min, max, title) => (
+    <div className={styles.formRow}>
+      <span className={styles.label}>{FIT_LABELS[key === 'crop' ? 'cropped' : key]} at</span>
+      <div className={styles.sliderRow}>
+        <input type="range" className={styles.slider} min={min} max={max} step={1} value={fit[key]} title={title}
+          onChange={e => setFit({ [key]: +e.target.value })} />
+        <span className={styles.sliderVal}>{fit[key]}%</span>
+      </div>
+    </div>
+  );
+  return (
+    <>
+      <div className={styles.formRow}>
+        <span className={styles.label}>Sizes<InfoTip text="Contained sits inside its cell, Edge touches the sides, Cropped runs past them. Pick more than one for a mix. Selected shapes can have a size of their own (Info panel)." /></span>
+        {chips('modes', Object.fromEntries(FITS.map(k => [k, FIT_LABELS[k]])))}
+      </div>
+      {fit.modes.contained && slider('contained', 20, 99, 'Size of contained shapes, as a percentage of the cell')}
+      {fit.modes.cropped && slider('crop', 101, 200, 'Size of cropped shapes, as a percentage of the cell')}
+      {full.length > 0 && (
+        <div className={styles.gridNote}>
+          At {fit.modes.cropped ? fit.crop : 100}% these fill the whole cell: {full.join(', ')}.{fit.skipFull ? ' They’re left out at that size.' : ''}
+        </div>
+      )}
+      <div className={styles.formRow}>
+        <span className={styles.label}>Skip solid cells<InfoTip text="Leave out shapes at a size where they'd cover their whole cell and look like a plain square" /></span>
+        <Toggle value={fit.skipFull} onChange={v => setFit({ skipFull: v })} />
+      </div>
+      <div className={styles.formRow}>
+        <span className={styles.label}>Splits<InfoTip text="Where half, corner, stripe and arc shapes divide the cell. Pick any combination." /></span>
+        {chips('ratios', RATIO_LABELS)}
+      </div>
+      <div className={styles.formRow}>
+        <span className={styles.label}>Connect<InfoTip text="How hard each cell tries to carry on its neighbours' shapes and colours. 0% is fully random." /></span>
+        <div className={styles.sliderRow}>
+          <input type="range" className={styles.slider} min={0} max={100} step={5} value={fit.connect} onChange={e => setFit({ connect: +e.target.value })} />
+          <span className={styles.sliderVal}>{fit.connect}%</span>
+        </div>
+      </div>
+      <div className={styles.formRow}>
+        <span className={styles.label}>Merge<InfoTip text="Join touching areas of the same colour into single shapes, on the canvas and in exports. Not used with Cutout." /></span>
+        <Toggle value={mergeShapes} onChange={setMergeShapes} />
+      </div>
+    </>
+  );
 }
 
 export function PropertiesPanel() {
@@ -175,7 +242,8 @@ export function PropertiesPanel() {
       {lw && <SettingsForm schema={LINEWORK_LINES_SCHEMA} {...lw} />}
 
       {isGrid && (
-        <Section id="properties.shapes" title="Shapes" info="How Generate sizes and shades the shapes it places">
+        <Section id="properties.shapes" title="Shapes" info="How Generate sizes, joins and shades the shapes it places">
+          <ShapeFitRows />
           <div className={styles.formRow}>
             <span className={styles.label}>Max scale</span>
             <div className={styles.sliderRow}>
@@ -256,6 +324,10 @@ export function PropertiesPanel() {
                   ]} />
                 </div>
               )}
+              <div className={styles.formRow}>
+                <span className={styles.label}>Corners</span>
+                <Segmented value={shapeStroke.join ?? 'round'} onChange={v => setShapeStroke({ join: v })} options={JOINS} />
+              </div>
             </>
           )}
         </Section>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Reversible Staircase</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0.1 499.9 0.1 355.2 177.65 355.2 177.65 177.65 355.2 177.65 355.2 0.1 499.9 0.1 499.9 322.35 322.35 322.35 322.35 499.9Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M26.4 322.35 164.5 184.25 164.5 322.35ZM203.95 144.8 342.05 6.7 342.05 144.8Z"/>
+  </g>
+</svg>

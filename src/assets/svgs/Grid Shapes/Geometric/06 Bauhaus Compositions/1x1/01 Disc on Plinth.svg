@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Disc on Plinth</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M400 150C400 232.85 332.85 300 250 300 167.15 300 100 232.85 100 150 100 67.15 167.15 0 250 0 332.85 0 400 67.15 400 150Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M0 300 500 300 500 500 0 500Z"/>
+  </g>
+</svg>

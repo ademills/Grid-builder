@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Inward Peaks</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 250 125 0 250 250ZM250 0 500 125 250 250ZM500 250 375 500 250 250ZM250 500 0 375 250 250Z"/>
+  </g>
+</svg>

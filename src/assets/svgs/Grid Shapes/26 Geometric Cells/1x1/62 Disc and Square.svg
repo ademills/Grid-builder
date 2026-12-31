@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Disc and Square</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M250 125.02C250 194.06 194.06 250 125.02 250 55.97 250 0.03 194.06 0.03 125.02 0.03 55.97 55.97 0.03 125.02 0.03 194.06 0.03 250 55.97 250 125.02Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M250 250 499.97 250 499.97 499.97 250 499.97Z"/>
+  </g>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Suspended Disc</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M500 0C500 138.05 388.05 250 250 250C111.95 250 0 138.05 0 0ZM300 95C300 122.6 277.6 145 250 145 222.4 145 200 122.6 200 95 200 67.4 222.4 45 250 45 277.6 45 300 67.4 300 95Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M220 250 280 250 280 500 220 500Z"/>
+  </g>
+</svg>

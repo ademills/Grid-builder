@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Compass Points</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M250 0 300 150 250 200 200 150ZM500 250 350 300 300 250 350 200ZM250 500 200 350 250 300 300 350ZM0 250 150 200 200 250 150 300Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M55 55 150 95 95 150ZM445 55 405 150 350 95ZM445 445 350 405 405 350ZM55 445 95 350 150 405Z"/>
+  </g>
+</svg>

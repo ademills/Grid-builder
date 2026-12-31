@@ -2,7 +2,7 @@
 // colour mode, applied per line group by its centre:
 //   none     — the single ink colour
 //   uniform  — the palette in order, one colour per group
-//   random   — a seeded random palette colour per group
+//   random   — a seeded random palette colour per group, by ctx.mix if given
 //   gradient / mesh — the colour at the group's position
 //   image    — the Image colour mode's picture under the group
 // "Ink from image" (Image panel) samples the backdrop picture instead.
@@ -17,6 +17,7 @@
 import { gradientT, meshColourAt } from '../colorize';
 import { sampleStrandColours } from '../knotworkImageSample';
 import { hash } from './geometry';
+import { pickShare } from '../mix';
 
 // ctx: { colorMode, palette, ink, ground, shadow, gradient, mesh,
 //        imagePixels, toArtboard(x, y), backdropPixels, backdropFit,
@@ -47,7 +48,10 @@ export function colourItems(items, ctx) {
     const nx = width ? x / width : 0.5, ny = height ? y / height : 0.5;
     switch (mode) {
       case 'uniform': return pal[i % pal.length];
-      case 'random': return pal[hash(seed, ...[...it.key].map(c => c.charCodeAt(0))) % pal.length];
+      case 'random': {
+        const h = hash(seed, ...[...it.key].map(c => c.charCodeAt(0)));
+        return pal[ctx.mix ? pickShare(ctx.mix, h / 4294967296) : h % pal.length];
+      }
       case 'gradient': return pal[Math.round(gradientT(nx, ny, ctx.gradient ?? {}, seed) * (pal.length - 1))];
       case 'mesh': return ctx.mesh?.points?.length ? meshColourAt(ctx.mesh.points, nx, ny, ctx.mesh.weightPower) : ink;
       case 'image': return ctx.imagePixels ? samplePixels(ctx.imagePixels, ...ctx.toArtboard(x, y)) : ink;

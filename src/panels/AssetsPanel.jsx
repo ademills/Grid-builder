@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react';
-import { ASSET_FOLDER_TREE } from '../builtinAssets';
+import { ASSET_FOLDER_TREE, DEFAULT_SET, withoutNumber } from '../builtinAssets';
+import { COLOUR_MODES, canTurn, colourCounts } from '../shapes/geometry';
+import { colourModeOf, turnsOf } from '../shapes/blocks';
+import { Toggle } from './controls';
+import { ShapeMix, ShapeShare } from './ShapeMix';
 import { useDocField } from '../store/useDocField';
 import { useEditor } from '../editor/EditorContext';
 import { useShapeStore, isUserShape } from '../store/shapeStore';
@@ -51,14 +55,17 @@ function Packs({ enabledAssetIds, setEnabledAssetIds }) {
   );
 }
 
-// Tags and (for imported shapes) name of the shape being edited.
-function ShapeEditor({ asset, onClose }) {
+// Rotation, colours, tags and (for imported shapes) name of the shape being edited.
+function ShapeEditor({ asset, enabled, onClose }) {
   const builtinTags = useShapeStore(s => s.builtinTags);
   const { setTags, updateShape, deleteShape } = useShapeStore.getState();
   const user = isUserShape(asset.id);
+  const [shapeColours = {}, setShapeColours] = useDocField('shapeColours');
+  const [shapeTurns = {}, setShapeTurns] = useDocField('shapeTurns');
+  const counts = colourCounts(asset);
   return (
     <div className={styles.shapeEditor}>
-      <img src={thumbFor(asset)} alt="" />
+      <img src={thumbFor(asset, colourModeOf(asset, shapeColours))} alt="" />
       <div className={styles.shapeEditorFields}>
         {user
           ? <input className={styles.hexInput} style={{ fontFamily: 'inherit' }} defaultValue={asset.name} key={asset.id}
@@ -68,6 +75,20 @@ function ShapeEditor({ asset, onClose }) {
           defaultValue={assetTags(asset, builtinTags).join(', ')} placeholder="Tags, comma separated"
           onBlur={e => setTags(asset.id, e.target.value.split(','))}
           onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+        {enabled.some(a => a.id === asset.id) && <ShapeShare asset={asset} assets={enabled} />}
+        {canTurn(asset) && (
+          <div className={styles.shapeEditorRow} title="Let fills turn this shape by quarter turns at random">
+            <span className={styles.assetItemName}>Rotate at random</span>
+            <Toggle value={turnsOf(asset, shapeTurns)} onChange={v => setShapeTurns(prev => ({ ...prev, [asset.id]: v }))} />
+          </div>
+        )}
+        {counts.part > 1 && (
+          <div className={styles.shapeEditorRow}>
+            <span className={styles.assetItemName}>{counts.group > 1 && counts.group < counts.part ? `${counts.group} groups, ` : ''}{counts.part} shapes</span>
+            <ColourModeSelect short assets={[asset]} shapeColours={shapeColours}
+              onChange={mode => setShapeColours(prev => ({ ...prev, [asset.id]: mode }))} />
+          </div>
+        )}
       </div>
       <div className={styles.shapeEditorActions}>
         {user && <button className={styles.addQuickBtn} onClick={() => { if (confirm(`Delete “${asset.name}” from your shapes?`)) { deleteShape(asset.id); onClose(); } }}>Delete</button>}
@@ -78,6 +99,22 @@ function ShapeEditor({ asset, onClose }) {
 }
 
 const INDENT = 16;
+
+// The value for `ids` in a { id: value } setting; the rest keep theirs.
+const withAll = (map, ids, value) => ({ ...map, ...Object.fromEntries(ids.map(id => [id, value])) });
+
+// One colour / by group / by shape, for a shape or a whole folder of them.
+function ColourModeSelect({ assets, shapeColours, onChange, short = false }) {
+  const modes = new Set(assets.map(a => colourModeOf(a, shapeColours)));
+  const value = modes.size === 1 ? [...modes][0] : '';
+  return (
+    <select className={styles.select} style={short ? { width: 92, flex: 'none' } : undefined} value={value} onChange={e => onChange(e.target.value)}
+      title="How many colours these shapes take: one, one for each group in the artwork, or one for each shape in it">
+      {!value && <option value="" disabled>Mixed</option>}
+      {Object.entries(COLOUR_MODES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+    </select>
+  );
+}
 
 function collectAllIds(node) {
   const ids = [];
@@ -93,9 +130,11 @@ export function AssetsPanel() {
   const [enabledAssetIds, setEnabledAssetIds] = useDocField('enabledAssetIds');
   const [view, setView] = useState('grid');
   const [query, setQuery] = useState('');
-  const [openFolders, setOpenFolders] = useState(() => new Set(['Default', 'Default/1x1', 'My shapes']));
+  const [openFolders, setOpenFolders] = useState(() => new Set([DEFAULT_SET, `${DEFAULT_SET}/1x1`, 'My shapes']));
+  const [shapeColours = {}, setShapeColours] = useDocField('shapeColours');
   const [editing, setEditing] = useState(null);   // asset id whose tags are being edited
   const assets = useAllAssets();
+  const byId = useMemo(() => new Map(assets.map(a => [a.id, a])), [assets]);
   const builtinTags = useShapeStore(s => s.builtinTags);
   const myShapes = useMemo(() => userFolder(assets.filter(a => !a.builtin)), [assets]);
   const allTags = useMemo(() => [...new Set(assets.flatMap(a => assetTags(a, builtinTags)))].sort(), [assets, builtinTags]);
@@ -126,7 +165,8 @@ export function AssetsPanel() {
     return asset.name.toLowerCase().includes(q) || tags.some(t => t.includes(q));
   };
 
-  const enabledCount = enabledAssetIds?.size ?? 0;
+  const enabled = useMemo(() => assets.filter(a => enabledAssetIds?.has(a.id)), [assets, enabledAssetIds]);
+  const enabledCount = enabled.length;
   const totalCount = assets.length;
 
   const renderSizes = (node, path, depth) =>
@@ -179,9 +219,9 @@ export function AssetsPanel() {
                     className={`${styles.assetThumbItem} ${!on ? styles.assetThumbItemOff : ''} ${editing === asset.id ? styles.assetThumbItemEditing : ''}`}
                     onClick={() => (on ? disable([asset.id]) : enable([asset.id]))}
                     onContextMenu={e => { e.preventDefault(); setEditing(asset.id); }}
-                    title={`${asset.name} — click to ${on ? 'disable' : 'enable'}, right-click for tags`}
+                    title={`${asset.name} — click to ${on ? 'disable' : 'enable'}, right-click for its share, rotation, colours and tags`}
                   >
-                    <img src={thumbFor(asset)} alt={asset.name} className={styles.assetThumbImg} loading="lazy" />
+                    <img src={thumbFor(asset, colourModeOf(asset, shapeColours))} alt={asset.name} className={styles.assetThumbImg} loading="lazy" />
                     <span className={styles.assetThumbName}>{asset.name}</span>
                     {count > 0 && <span className={styles.usageBadge}>{count}</span>}
                   </button>
@@ -195,7 +235,7 @@ export function AssetsPanel() {
 
   const renderFolderNode = (node, name, path, depth) => {
     const allIds = collectAllIds(node);
-    if (q && !allIds.some(id => matches(assets.find(a => a.id === id)))) return null;
+    if (q && !allIds.some(id => matches(byId.get(id)))) return null;
     const nodeState = groupState(allIds);
     const isOpen = q ? true : openFolders.has(path);
     const childNames = Object.keys(node.children).sort((a, b) => a.localeCompare(b));
@@ -217,10 +257,14 @@ export function AssetsPanel() {
             title={nodeState === 'off' ? 'Enable all' : 'Disable all'}
           />
           <button className={styles.assetGroupLabel} onClick={() => toggleFolder(path)}>
-            <span>{name}</span>
+            <span>{withoutNumber(name)}</span>
             <span className={styles.assetGroupCount}>{allIds.length}</span>
             <span className={styles.assetGroupArrow}>{isOpen ? '▼' : '▶'}</span>
           </button>
+          {isOpen && path !== DEFAULT_SET && (
+            <ColourModeSelect short assets={allIds.map(id => byId.get(id)).filter(Boolean)} shapeColours={shapeColours}
+              onChange={mode => setShapeColours(prev => withAll(prev, allIds, mode))} />
+          )}
         </div>
         {children}
       </div>
@@ -249,15 +293,16 @@ export function AssetsPanel() {
         </div>
       )}
       {editing && assets.find(a => a.id === editing) && (
-        <ShapeEditor asset={assets.find(a => a.id === editing)} onClose={() => setEditing(null)} />
+        <ShapeEditor asset={assets.find(a => a.id === editing)} enabled={enabled} onClose={() => setEditing(null)} />
       )}
       <Packs enabledAssetIds={enabledAssetIds ?? new Set()} setEnabledAssetIds={setEnabledAssetIds} />
+      <ShapeMix assets={enabled} />
       <div className={styles.gridNote} style={{ padding: '6px 12px 0' }}>
         {enabledCount} of {totalCount} shapes enabled for fills
       </div>
       {Object.keys(myShapes.sizes).length > 0 && renderFolderNode(myShapes, 'My shapes', 'My shapes', 0)}
       {Object.entries(ASSET_FOLDER_TREE.children)
-        .sort(([a], [b]) => (a === 'Default' ? -1 : b === 'Default' ? 1 : a.localeCompare(b)))
+        .sort(([a], [b]) => (a === DEFAULT_SET ? -1 : b === DEFAULT_SET ? 1 : a.localeCompare(b)))
         .map(([name, node]) => renderFolderNode(node, name, name, 0))}
     </>
   );

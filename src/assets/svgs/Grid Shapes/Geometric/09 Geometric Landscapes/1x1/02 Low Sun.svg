@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Low Sun</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 300C0 161.95 111.95 50 250 50C388.05 50 500 161.95 500 300Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M0 300 500 300 500 500 0 500ZM75 360 425 360 425 420 75 420Z"/>
+  </g>
+</svg>

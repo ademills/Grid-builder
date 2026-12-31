@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Unequal Bands</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 0 500 0 500 62.5 0 62.5ZM0 125 500 125 500 250 0 250ZM0 312.5 500 312.5 500 500 0 500Z"/>
+  </g>
+</svg>

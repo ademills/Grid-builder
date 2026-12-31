@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Split Diamond</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0.03 250 220 30.03 220 469.97Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M499.97 250 280 30.03 280 469.97Z"/>
+  </g>
+</svg>

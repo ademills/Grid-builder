@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Concave Sparkle</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M250 0.1Q270 230 499.9 250Q270 270 250 499.9Q230 270 0.1 250Q230 230 250 0.1Z"/>
+  </g>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Folded Plane</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0.1 70.7 168.5 152.2 168.5 483.6 0.1 402.1ZM331.5 16.4 499.9 97.9 499.9 429.3 331.5 347.8Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M168.5 152.2 331.5 16.4 331.5 347.8 168.5 483.6Z"/>
+  </g>
+</svg>

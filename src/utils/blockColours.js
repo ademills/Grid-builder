@@ -30,11 +30,13 @@ export function isShapeBlock(block) {
 
 // Everything the colour modes need, bundled so callers pass one object.
 //   { colorMode, palette, bgOptions, gridComputed, gradientSettings,
-//     meshSettings, randomReverseEnabled, swatchMap }
+//     meshSettings, randomReverseEnabled, swatchMap, mix }
+// mix: each palette colour's share in Random, or null when even (utils/mix.js).
 export function blockSlotColours(block, ctx) {
   if (!isShapeBlock(block)) return null;
-  const { colorMode, palette, bgOptions, gridComputed, gradientSettings, meshSettings, randomReverseEnabled, swatchMap } = ctx;
-  const blockPalette = (randomReverseEnabled && block.reverseColor) ? [...palette].reverse() : palette;
+  const { colorMode, palette, bgOptions, gridComputed, gradientSettings, meshSettings, randomReverseEnabled, swatchMap, mix = null } = ctx;
+  const reversed = randomReverseEnabled && block.reverseColor;
+  const blockPalette = reversed ? [...palette].reverse() : palette;
   const pos = gridComputed
     ? { gridCol: block.gridCol, gridRow: block.gridRow, gridCols: gridComputed.cols, gridRows: gridComputed.rows }
     : null;
@@ -43,6 +45,7 @@ export function blockSlotColours(block, ctx) {
     colorMode === 'gradient' && pos ? { ...pos, ...gradientSettings } : null,
     colorMode === 'mesh' && pos ? { ...pos, ...meshSettings } : null,
     resolvePins(block, swatchMap ?? {}),
+    reversed && mix ? [...mix].reverse() : mix,
   );
 }
 

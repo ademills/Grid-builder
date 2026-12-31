@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Square Pyramid</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M250 5.4 0.1 351 250 494.6Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M250 5.4 499.9 351 250 494.6Z"/>
+  </g>
+</svg>

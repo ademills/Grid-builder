@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Hoop</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0.03 20.03 499.97 20.03 499.97 95.02 0.03 95.02Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M40.03 130.01 105.02 130.01 170.01 409.98 329.99 409.98 394.98 130.01 459.97 130.01 374.99 479.97 125.02 479.97Z"/>
+    <path fill="#009D91" fill-rule="evenodd" d="M145.01 130.01 210 130.01 250 225 290 130.01 354.99 130.01 250 369.99Z"/>
+  </g>
+</svg>

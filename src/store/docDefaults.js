@@ -3,6 +3,7 @@ import { DEFAULT_ENABLED_IDS } from '../builtinAssets';
 import { createDefaultEffects } from '../effects/effectDefs';
 import { createLineworkSettings } from '../modes/linework/settings';
 import { regionDefaults } from '../utils/regionFill';
+import { DEFAULT_SHAPE_FIT } from '../shapes/blocks';
 
 // Every piece of per-document state the editor reads via useDocField().
 // Anything not listed here is either app-level (tools, swatch libraries,
@@ -35,10 +36,19 @@ export function createDefaultDocState() {
     maxScale: 1,
     scaleFreq: 0,
     autoFill: false,
+    // Grid Pattern shapes (shapes/blocks.js): sizes and how far the pattern
+    // carries on from cell to cell; how many colours a shape takes and whether
+    // it's turned at random, by asset id; and joining touching areas of one colour.
+    shapeFit: structuredClone(DEFAULT_SHAPE_FIT),
+    shapeColours: {},
+    shapeTurns: {},
+    mergeShapes: true,
+    // How much each shape set takes, and each shape within its set (utils/mix.js).
+    shapeMix: { sets: {}, shapes: {} },
     // Fills give each new shape a random opacity between min and max.
     fillOpacity: { random: false, min: 0.4, max: 1 },
     // Outline on every shape (utils/shapeStroke.js); width is % of a cell.
-    shapeStroke: { enabled: false, width: 3, hex: '#000000', swatch: null, align: 'outside', fill: true },
+    shapeStroke: { enabled: false, width: 3, hex: '#000000', swatch: null, align: 'outside', join: 'round', fill: true },
     // Ruler guides, in artboard px: v = vertical lines (x), h = horizontal (y).
     guides: { v: [], h: [] },
     // No longer used: the pasteboard is a View setting (appStore). Kept so
@@ -50,6 +60,8 @@ export function createDefaultDocState() {
     colorMode: 'none',
     paletteKey: PALETTE_KEYS[0],
     shapeColors: PALETTES[PALETTE_KEYS[0]].map((hex, i) => ({ id: `p-${i}`, hex, enabled: true, source: 'palette' })),
+    // How much of the design each swatch takes in Random (utils/mix.js).
+    colourMix: {},
     bgColors: [
       { id: 'bg-white', hex: '#ffffff', enabled: true  },
       { id: 'bg-black', hex: '#000000', enabled: false },

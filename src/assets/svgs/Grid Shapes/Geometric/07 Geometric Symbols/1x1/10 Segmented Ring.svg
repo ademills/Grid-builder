@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Segmented Ring</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M220 0C100 10 10 100 0 220L105 220Q125 125 220 105ZM500 220C490 100 400 10 280 0L280 105Q375 125 395 220ZM280 500C400 490 490 400 500 280L395 280Q375 375 280 395ZM0 280C10 400 100 490 220 500L220 395Q125 375 105 280Z"/>
+  </g>
+</svg>

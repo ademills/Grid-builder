@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Double Bowl</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M500 0C500 138.05 388.05 250 250 250C111.95 250 0 138.05 0 0Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M500 250C500 388.05 388.05 500 250 500C111.95 500 0 388.05 0 250Z"/>
+  </g>
+</svg>

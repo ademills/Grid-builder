@@ -1,19 +1,18 @@
+import { BOLD_SHAPES } from './shapes/boldShapes';
+
 /**
- * Loads all SVGs from src/assets/svgs/**\/GRIDSIZE/name.svg at build time.
+ * Grid Pattern's built-in shapes.
  *
- * Folder convention:
- *   src/assets/svgs/
- *     Default/          ← enabled at startup; all other themes off by default
- *       1x1/
- *         circle.svg
- *       Basketball/
- *         Spurs/        ← nested folders render as expandable sub-folders
- *           1x1/
- *             ...
+ * 'Bold geometric' (enabled at startup) is drawn in code: shapes/boldShapes.js.
  *
- * The last folder before each SVG file must be a grid size (e.g. 1x1, 2x1).
- * Any number of parent folders are allowed and rendered as a nested tree.
- * Add a new theme by creating a folder — the app picks it up automatically.
+ * Every other set is SVG artwork, loaded at build time from
+ *   src/assets/svgs/<Folder>/[<Folder>/…]<GRIDSIZE>/<name>.svg
+ * and off until it's switched on in the Assets panel. Add a set by creating a
+ * folder; nested folders show as sub-folders. The last folder must be a grid
+ * size (1x1, 2x1 …). The artboard is the cell at 100%, and only the shape is
+ * needed: the background comes from the generator (a Background layer is
+ * ignored). See svgs/Grid Shapes/STYLE.md. Leading numbers in folder and file
+ * names ("03 Target.svg") set the order and aren't shown.
  */
 
 const svgModules = import.meta.glob(
@@ -21,93 +20,47 @@ const svgModules = import.meta.glob(
   { eager: true, query: '?raw', import: 'default' }
 );
 
-// ── Build the asset tree ─────────────────────────────────────────────────────
+export const DEFAULT_SET = 'Bold geometric';
 
-export const ALL_BUILTIN_ASSETS = [];
+// Sets whose artwork needs its colours apart to read.
+const BY_SHAPE = /^Grid Shapes \/ (09|10) /;
 
-// ASSET_FOLDER_TREE root node — each node: { sizes: { [size]: Asset[] }, children: { [name]: node } }
+export const withoutNumber = (name) => name.replace(/^\d+\s+(?=\D)/, '');
+
+const bySizeThenShape = (a, b) => {
+  const [ac, ar] = a.split('x').map(Number), [bc, br] = b.split('x').map(Number);
+  return (ac * ar - bc * br) || (ac - bc);
+};
+
+export const ALL_BUILTIN_ASSETS = [
+  ...BOLD_SHAPES.map(shape => ({
+    id: `builtin::${DEFAULT_SET}::1x1::${shape.id}`,
+    name: shape.name, cols: 1, rows: 1, size: '1x1', theme: DEFAULT_SET, builtin: true, shape,
+  })),
+  ...Object.entries(svgModules).flatMap(([path, svgContent]) => {
+    const parts = path.replace('./assets/svgs/', '').split('/');
+    const file = parts.pop().replace(/\.svg$/i, ''), size = parts.pop();
+    const m = /^(\d+)x(\d+)$/i.exec(size ?? '');
+    if (!m || !parts.length) return [];
+    const theme = parts.join(' / '); // part of the id, so it keeps its numbers
+    return [{
+      id: `builtin::${theme}::${size}::${file}`, file,
+      name: withoutNumber(file), cols: +m[1], rows: +m[2], size, theme, builtin: true, svgContent,
+      ...(BY_SHAPE.test(theme) ? { colours: 'part' } : {}),
+    }];
+  }).sort((a, b) => a.theme.localeCompare(b.theme) || a.file.localeCompare(b.file, undefined, { numeric: true })),
+];
+
+// The same shapes as a tree. Each node: { sizes: { [size]: Asset[] }, children: { [folder]: node } }
 export const ASSET_FOLDER_TREE = { sizes: {}, children: {} };
-
-// ASSET_TREE kept for asset IDs and backward compat: { [theme]: { [size]: Asset[] } }
-export const ASSET_TREE = {};
-
-for (const [path, svgContent] of Object.entries(svgModules)) {
-  const stripped = path.replace('./assets/svgs/', '');
-  const parts = stripped.split('/');
-  if (parts.length < 3) continue;
-
-  const folderParts = parts.slice(0, -2);       // e.g. ['Basketball', 'Spurs']
-  const theme = folderParts.join(' / ');         // kept for stable asset IDs
-  const size  = parts[parts.length - 2];        // '1x1'
-  const file  = parts[parts.length - 1];        // 'square.svg'
-  const name  = file.replace(/\.svg$/i, '');
-
-  const m = size.match(/^(\d+)x(\d+)$/i);
-  if (!m) continue;
-  const cols = parseInt(m[1], 10);
-  const rows = parseInt(m[2], 10);
-
-  const id = `builtin::${theme}::${size}::${name}`;
-  const asset = { id, name, cols, rows, svgContent, size, theme, builtin: true };
-
-  ALL_BUILTIN_ASSETS.push(asset);
-
-  // Flat ASSET_TREE (for ID lookups)
-  if (!ASSET_TREE[theme]) ASSET_TREE[theme] = {};
-  if (!ASSET_TREE[theme][size]) ASSET_TREE[theme][size] = [];
-  ASSET_TREE[theme][size].push(asset);
-
-  // Nested ASSET_FOLDER_TREE
+for (const asset of ALL_BUILTIN_ASSETS) {
   let node = ASSET_FOLDER_TREE;
-  for (const part of folderParts) {
-    if (!node.children[part]) node.children[part] = { sizes: {}, children: {} };
-    node = node.children[part];
-  }
-  if (!node.sizes[size]) node.sizes[size] = [];
-  node.sizes[size].push(asset);
+  for (const part of asset.theme.split(' / ')) node = node.children[part] ??= { sizes: {}, children: {} };
+  (node.sizes[asset.size] ??= []).push(asset);
 }
+(function sortSizes(node) {
+  node.sizes = Object.fromEntries(Object.entries(node.sizes).sort(([a], [b]) => bySizeThenShape(a, b)));
+  Object.values(node.children).forEach(sortSizes);
+})(ASSET_FOLDER_TREE);
 
-// ── Sort the nested tree ─────────────────────────────────────────────────────
-
-function sortNode(node) {
-  for (const sizeAssets of Object.values(node.sizes)) {
-    sizeAssets.sort((a, b) => a.name.localeCompare(b.name));
-  }
-  // Sort sizes by area then cols
-  const sortedSizes = Object.keys(node.sizes).sort((a, b) => {
-    const [ac, ar] = a.split('x').map(Number);
-    const [bc, br] = b.split('x').map(Number);
-    return (ac * ar - bc * br) || (ac - bc);
-  });
-  const orderedSizes = {};
-  for (const s of sortedSizes) orderedSizes[s] = node.sizes[s];
-  node.sizes = orderedSizes;
-  for (const child of Object.values(node.children)) sortNode(child);
-}
-
-sortNode(ASSET_FOLDER_TREE);
-
-// Sort ASSET_TREE too (kept for compat)
-export const ASSET_THEMES = Object.keys(ASSET_TREE).sort((a, b) => {
-  if (a === 'Default') return -1;
-  if (b === 'Default') return 1;
-  return a.localeCompare(b);
-});
-for (const theme of ASSET_THEMES) {
-  const sizes = Object.keys(ASSET_TREE[theme]).sort((a, b) => {
-    const [ac, ar] = a.split('x').map(Number);
-    const [bc, br] = b.split('x').map(Number);
-    return (ac * ar - bc * br) || (ac - bc);
-  });
-  const sorted = {};
-  for (const s of sizes) sorted[s] = ASSET_TREE[theme][s];
-  ASSET_TREE[theme] = sorted;
-  for (const size of Object.keys(ASSET_TREE[theme])) {
-    ASSET_TREE[theme][size].sort((a, b) => a.name.localeCompare(b.name));
-  }
-}
-
-// Default enabled: all assets in the 'Default' theme
-export const DEFAULT_ENABLED_IDS = new Set(
-  ALL_BUILTIN_ASSETS.filter(a => a.theme === 'Default').map(a => a.id)
-);
+export const DEFAULT_ENABLED_IDS = new Set(ALL_BUILTIN_ASSETS.filter(a => a.shape).map(a => a.id));

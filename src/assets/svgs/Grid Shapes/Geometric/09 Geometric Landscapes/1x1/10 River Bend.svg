@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>River Bend</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 0L500 0C500 250 0 250 0 500Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M500 125C500 375 125 375 125 500L500 500Z"/>
+  </g>
+</svg>

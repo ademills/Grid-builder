@@ -22,7 +22,8 @@ const FIELD_LABELS = {
   paletteExtractSettings: 'Palette Extractor', knotworkSettings: 'Meander Settings',
   lineworkSettings: 'Linework Settings', enabledAssetIds: 'Shapes', groupNames: 'Group Names',
   backdropSrc: 'Backdrop', backdropSettings: 'Backdrop', effects: 'Effects',
-  activeLayoutId: 'Layout',
+  activeLayoutId: 'Layout', shapeFit: 'Shape Sizes', shapeColours: 'Shape Colours', shapeTurns: 'Shape Rotation', mergeShapes: 'Merge Shapes',
+  colourMix: 'Colour Mix', shapeMix: 'Shape Mix',
 };
 
 // "glitchSettings" → "Glitch Settings"

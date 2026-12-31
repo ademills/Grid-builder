@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Warning Triangle</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M250 28.75 499.9 471.25 0.1 471.25ZM250 120.35 429.95 439 70.05 439Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M205.75 231.9 294.25 231.9 273 341.65 227 341.65ZM225.2 354 274.8 354 274.8 398.25 225.2 398.25Z"/>
+  </g>
+</svg>

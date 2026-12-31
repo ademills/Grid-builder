@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Robot</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 100 500 100 500 500 0 500ZM62.5 175 162.5 175 162.5 275 62.5 275ZM437.5 175 337.5 175 337.5 275 437.5 275ZM100 350 400 350 400 425 100 425Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M215 0 285 0 285 100 215 100Z"/>
+  </g>
+</svg>

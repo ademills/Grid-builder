@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Quarter Turn</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 187.5C103.55 187.5 187.5 103.55 187.5 0L312.5 0C312.5 172.6 172.6 312.5 0 312.5Z"/>
+  </g>
+</svg>

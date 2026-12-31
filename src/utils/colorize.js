@@ -1,3 +1,5 @@
+import { pickShare } from './mix';
+
 export const PALETTES = {
   // ── Brands ───────────────────────────────────────────────
   'Ade Mills': ['#4d34d3', '#8272dc', '#adeeee', '#53565a', '#141318', '#ECE9E2'],
@@ -555,8 +557,7 @@ function applyFill(el, color, classFillMap) {
 //
 // So: parse + stamp placeholder fills + serialize exactly once per unique
 // svgContent, split the result into static string segments around the
-// placeholders (the same parts/slot pattern shapeLibraryRender.js uses for the
-// shape library), and cache it. Every later call becomes pure colour arithmetic
+// placeholders, and cache it. Every later call becomes pure colour arithmetic
 // plus string concatenation — no DOM involved at all.
 const _colorTemplateCache = new Map(); // svgContent → template | null
 
@@ -676,13 +677,14 @@ export function meshColourAt(points, nx, ny, weightPower = 2) {
 // Pure re-derivation of colorizeSvg's per-mode colour assignment as a flat
 // colours[] array indexed by slot id — or null if this mode/state combination
 // applies no fill changes (caller falls back to the original markup).
-function computeSlotColours(template, mode, palette, seed, colorOffset, bgOptions, gradientPos, meshPos) {
+// mix: each palette colour's share in Random (utils/mix.js), or null for even.
+function computeSlotColours(template, mode, palette, seed, colorOffset, bgOptions, gradientPos, meshPos, mix = null) {
   const { slotMeta, hasLayers } = template;
   if (!slotMeta.length) return [];
 
   if (mode === 'random') {
     const rand = mulberry32(seed);
-    return slotMeta.map(() => palette[Math.floor(rand() * palette.length)]);
+    return slotMeta.map(() => palette[mix ? pickShare(mix, rand()) : Math.floor(rand() * palette.length)]);
   }
 
   if (mode === 'uniform') {
@@ -731,12 +733,12 @@ function computeSlotColours(template, mode, palette, seed, colorOffset, bgOption
 // Per-slot colours for a block in the given mode, with `pins` ({ slotIndex:
 // hex }) overriding individual slots. Falls back to the artwork's own colours
 // where the mode doesn't recolour. Returns null if the SVG can't be parsed.
-export function resolveSlotColours(svgContent, mode, palette, seed = 0, colorOffset = 0, bgOptions = [], gradientPos = null, meshPos = null, pins = null) {
+export function resolveSlotColours(svgContent, mode, palette, seed = 0, colorOffset = 0, bgOptions = [], gradientPos = null, meshPos = null, pins = null, mix = null) {
   const template = buildColorTemplate(svgContent);
   if (!template) return null;
   const computed = mode === 'none' || mode === 'image'
     ? null
-    : computeSlotColours(template, mode, palette, seed, colorOffset, bgOptions, gradientPos, meshPos);
+    : computeSlotColours(template, mode, palette, seed, colorOffset, bgOptions, gradientPos, meshPos, mix);
   const colours = computed ? [...computed] : [...template.originalColours];
   if (pins) for (const [slot, hex] of Object.entries(pins)) if (hex) colours[+slot] = hex;
   return colours;
@@ -747,14 +749,14 @@ export function getColourTemplate(svgContent) {
   return buildColorTemplate(svgContent);
 }
 
-export function colorizeSvg(svgContent, mode, palette, seed = 0, colorOffset = 0, bgOptions = [], gradientPos = null, meshPos = null, pins = null) {
+export function colorizeSvg(svgContent, mode, palette, seed = 0, colorOffset = 0, bgOptions = [], gradientPos = null, meshPos = null, pins = null, mix = null) {
   const hasPins = pins && Object.keys(pins).length > 0;
   if (mode === 'none' && !hasPins) return svgContent;
 
   const template = buildColorTemplate(svgContent);
   if (!template) return svgContent;
 
-  let colours = mode === 'none' ? null : computeSlotColours(template, mode, palette, seed, colorOffset, bgOptions, gradientPos, meshPos);
+  let colours = mode === 'none' ? null : computeSlotColours(template, mode, palette, seed, colorOffset, bgOptions, gradientPos, meshPos, mix);
   if (!colours && !hasPins) return svgContent;
   if (hasPins) {
     colours = colours ? [...colours] : [...template.originalColours];

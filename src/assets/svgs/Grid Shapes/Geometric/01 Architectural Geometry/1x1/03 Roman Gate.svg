@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Roman Gate</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 400L0 200C0 89.55 111.95 0 250 0C388.05 0 500 89.55 500 200L500 400 400 400 400 200C400 133.7 332.85 80 250 80 167.15 80 100 133.7 100 200L100 400Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M0 400 160 400 160 500 0 500ZM500 400 340 400 340 500 500 500Z"/>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Hexagonal Prism</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M250 0.1 460.35 58.4 460.35 175 250 233.25 39.65 175 39.65 58.4Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M39.5 176.05 250 235.45 250 499.9 39.5 440.55Z"/>
+    <path fill="#009D91" fill-rule="evenodd" d="M460.5 176.05 250 235.45 250 499.9 460.5 440.55Z"/>
+  </g>
+</svg>

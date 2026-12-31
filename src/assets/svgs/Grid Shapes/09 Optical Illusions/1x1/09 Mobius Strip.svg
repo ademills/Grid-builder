@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Mobius Strip</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0.03 100.02 100.02 100.02 399.98 399.98 304.99 399.98 100.02 200.01 100.02 399.98 0.03 399.98Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M499.97 399.98 399.98 399.98 399.98 200.01 299.99 299.99 250 250 399.98 100.02 499.97 100.02Z"/>
+  </g>
+</svg>

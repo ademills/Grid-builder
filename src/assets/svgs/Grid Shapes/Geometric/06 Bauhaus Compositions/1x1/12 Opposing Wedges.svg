@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Opposing Wedges</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 0 125 250 0 500ZM500 0 375 250 500 500Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M375 250C375 319.05 319.05 375 250 375 180.95 375 125 319.05 125 250 125 180.95 180.95 125 250 125 319.05 125 375 180.95 375 250Z"/>
+  </g>
+</svg>

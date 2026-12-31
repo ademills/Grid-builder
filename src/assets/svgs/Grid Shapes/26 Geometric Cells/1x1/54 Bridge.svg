@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Bridge</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0.03 499.97C0.03 166.66 499.97 166.66 499.97 499.97L374.99 499.97C374.99 333.34 125.02 333.34 125.02 499.97Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M0.03 0.03 499.97 0.03 499.97 125.02 0.03 125.02Z"/>
+  </g>
+</svg>

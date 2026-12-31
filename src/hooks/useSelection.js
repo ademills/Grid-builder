@@ -1,6 +1,16 @@
 import { useState, useMemo, useCallback } from 'react';
 import { expandToGroups } from '../utils/groups';
 import { vectorBounds } from '../utils/meanderBlocks';
+import { pickAsset } from '../utils/mix';
+import { suits } from '../shapes/blocks';
+
+// Another shape for a block, at the size it is now; null if there's none.
+function otherShape(block, assets) {
+  const fit = assets.filter(a => suits(block, a));
+  const others = fit.filter(a => a.id !== block.assetId);
+  const from = others.length ? others : fit;
+  return from.length ? pickAsset(from, Math.random()) : null;
+}
 
 // Even-odd ray test against a polygon of { x, y } points.
 export function pointInPolygon(x, y, pts) {
@@ -17,6 +27,7 @@ export function useSelection({
   gridComputed, viewTransform,
   activeAssets, colorMode,
   pushHistory, syncHistorySize,
+  reshape, // (block, asset) → the block showing that shape
 }) {
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [contextMenu, setContextMenu] = useState(null);
@@ -47,36 +58,40 @@ export function useSelection({
   const handleContextRefresh = useCallback(() => {
     if (!contextMenu) return;
     const id = contextMenu.block.id;
+    pushHistory(placedBlocks, { label: 'Shuffle Colours' });
     setPlacedBlocks(prev => prev.map(b => {
       if (b.id !== id || b.colorLocked) return b;
       if (colorMode === 'random') return { ...b, colorSeed: Math.floor(Math.random() * 0x80000000) };
       return { ...b, colorOffset: (b.colorOffset ?? 0) + 1 };
     }));
-  }, [contextMenu, colorMode, setPlacedBlocks]);
+    syncHistorySize();
+  }, [contextMenu, colorMode, placedBlocks, pushHistory, setPlacedBlocks, syncHistorySize]);
 
   const handleContextRandomise = useCallback(() => {
     if (!contextMenu || !activeAssets.length) return;
     const id = contextMenu.block.id;
-    const pick = activeAssets[Math.floor(Math.random() * activeAssets.length)];
+    const pick = otherShape(contextMenu.block, activeAssets);
+    if (!pick) return;
+    pushHistory(placedBlocks, { label: 'Random Shape' });
     setPlacedBlocks(prev => prev.map(b =>
       b.id === id ? {
-        ...b,
-        svgContent: pick.svgContent,
-        name: pick.name,
-        assetId: pick.id,
+        ...reshape(b, pick),
         colorSeed: Math.floor(Math.random() * 0x80000000),
         colorOffset: 0,
       } : b
     ));
-  }, [contextMenu, activeAssets, setPlacedBlocks]);
+    syncHistorySize();
+  }, [contextMenu, activeAssets, placedBlocks, pushHistory, setPlacedBlocks, syncHistorySize, reshape]);
 
   const handleContextToggleLock = useCallback(() => {
     if (!contextMenu) return;
     const id = contextMenu.block.id;
+    pushHistory(placedBlocks, { label: 'Lock Colours' });
     setPlacedBlocks(prev => prev.map(b =>
       b.id === id ? { ...b, colorLocked: !b.colorLocked } : b
     ));
-  }, [contextMenu, setPlacedBlocks]);
+    syncHistorySize();
+  }, [contextMenu, placedBlocks, pushHistory, setPlacedBlocks, syncHistorySize]);
 
   const handleContextDelete = useCallback(() => {
     if (!contextMenu) return;
@@ -139,30 +154,30 @@ export function useSelection({
   }, [selectedIds, placedBlocks, pushHistory, setPlacedBlocks, syncHistorySize]);
 
   const handleRefreshSelected = useCallback(() => {
+    pushHistory(placedBlocks, { label: 'Shuffle Colours' });
     setPlacedBlocks(prev => prev.map(b => {
       if (!selectedIds.has(b.id) || b.colorLocked) return b;
       if (colorMode === 'random') return { ...b, colorSeed: Math.floor(Math.random() * 0x80000000) };
       return { ...b, colorOffset: (b.colorOffset ?? 0) + 1 };
     }));
-  }, [selectedIds, colorMode, setPlacedBlocks]);
+    syncHistorySize();
+  }, [selectedIds, colorMode, placedBlocks, pushHistory, setPlacedBlocks, syncHistorySize]);
 
   const handleRandomiseSelected = useCallback(() => {
     if (!activeAssets.length) return;
+    pushHistory(placedBlocks, { label: 'Random Shape' });
     setPlacedBlocks(prev => prev.map(b => {
       if (!selectedIds.has(b.id) || b.colorLocked) return b;
-      const sameSize = activeAssets.filter(a => a.cols === b.cols && a.rows === b.rows);
-      if (!sameSize.length) return b;
-      const pick = sameSize[Math.floor(Math.random() * sameSize.length)];
+      const pick = otherShape(b, activeAssets);
+      if (!pick) return b;
       return {
-        ...b,
-        svgContent: pick.svgContent,
-        name: pick.name,
-        assetId: pick.id,
+        ...reshape(b, pick),
         colorSeed: Math.floor(Math.random() * 0x80000000),
         colorOffset: 0,
       };
     }));
-  }, [selectedIds, activeAssets, setPlacedBlocks]);
+    syncHistorySize();
+  }, [selectedIds, activeAssets, placedBlocks, pushHistory, setPlacedBlocks, syncHistorySize, reshape]);
 
   const handleFlipH = useCallback(() => {
     if (!gridComputed) return;
@@ -189,19 +204,24 @@ export function useSelection({
       const b = placedBlocks.find(bl => bl.id === id);
       return b?.colorLocked;
     });
+    pushHistory(placedBlocks, { label: 'Lock Colours' });
     setPlacedBlocks(prev => prev.map(b =>
       selectedIds.has(b.id) ? { ...b, colorLocked: !allLocked } : b
     ));
-  }, [selectedIds, placedBlocks, setPlacedBlocks]);
+    syncHistorySize();
+  }, [selectedIds, placedBlocks, pushHistory, setPlacedBlocks, syncHistorySize]);
 
   const handleSwapSelected = useCallback((asset) => {
+    pushHistory(placedBlocks, { label: 'Swap Shape' });
     setPlacedBlocks(prev => {
       let result = prev;
       for (const id of selectedIds) {
         const block = result.find(b => b.id === id);
         if (!block) continue;
-        const newCols = asset.cols ?? block.cols;
-        const newRows = asset.rows ?? block.rows;
+        // A scaled shape stays that size, if the new one can fill it.
+        const keep = suits(block, asset);
+        const newCols = keep ? block.cols : asset.cols ?? block.cols;
+        const newRows = keep ? block.rows : asset.rows ?? block.rows;
         const overlapIds = new Set(
           result
             .filter(b =>
@@ -214,19 +234,15 @@ export function useSelection({
         result = result
           .filter(b => !overlapIds.has(b.id))
           .map(b => b.id === id ? {
-            ...b,
-            cols: newCols,
-            rows: newRows,
-            svgContent: asset.svgContent,
-            name: asset.name,
-            assetId: asset.id,
+            ...reshape({ ...b, cols: newCols, rows: newRows }, asset),
             colorSeed: Math.floor(Math.random() * 0x80000000),
             colorOffset: 0,
           } : b);
       }
       return result;
     });
-  }, [selectedIds, setPlacedBlocks]);
+    syncHistorySize();
+  }, [selectedIds, placedBlocks, pushHistory, setPlacedBlocks, syncHistorySize, reshape]);
 
   return {
     selectedIds, setSelectedIds,

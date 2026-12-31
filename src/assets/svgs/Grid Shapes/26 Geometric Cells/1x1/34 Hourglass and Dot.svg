@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Hourglass and Dot</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 0 500 0 250 250ZM0 500 500 500 250 250Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M160 250C160 283.15 133.15 310 100 310 66.85 310 40 283.15 40 250 40 216.85 66.85 190 100 190 133.15 190 160 216.85 160 250Z"/>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Island</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M62.5 375C62.5 271.45 146.45 187.5 250 187.5C353.55 187.5 437.5 271.45 437.5 375Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M0 375 500 375 500 500 0 500Z"/>
+    <path fill="#009D91" fill-rule="evenodd" d="M150 75C150 116.4 116.4 150 75 150 33.6 150 0 116.4 0 75 0 33.6 33.6 0 75 0 116.4 0 150 33.6 150 75Z"/>
+  </g>
+</svg>

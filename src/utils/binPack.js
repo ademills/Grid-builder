@@ -1,7 +1,8 @@
 import { mulberry32 } from './rng';
+import { isWeighted, pickAsset } from './mix';
 
 // A well-mixed 32-bit seed for one grid cell.
-function hashCell(seed, c, r) {
+export function hashCell(seed, c, r) {
   let h = (seed ^ Math.imul(c + 0x9e37, 0x85ebca6b) ^ Math.imul(r + 0x79b9, 0xc2b2ae35)) >>> 0;
   h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
   h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
@@ -34,6 +35,8 @@ function pickSeeded(pool, start, near, fits) {
  * allowedCells – optional Set of "col,row" strings; when given, only cells in
  *                the set may be used as anchors or covered by a block's footprint
  *
+ * assets with a `weight` (utils/mix.js) are drawn by it instead of in turn
+ *
  * seed        – optional; makes the layout repeatable and position-stable
  *
  * Returns an array of placed-block descriptors ready for the canvas renderer.
@@ -54,6 +57,7 @@ function packGrid(assets, gridComputed, maxScale = 1, scaleFreq = 0, existingBlo
   const pool = [...assets].sort(() => random() - 0.5);
   const owner = seed != null ? Array.from({ length: rows }, () => new Array(cols).fill(null)) : null;
   let poolIdx = 0;
+  const weighted = isWeighted(assets);
 
   const reshufflePool = () => {
     for (let i = pool.length - 1; i > 0; i--) {
@@ -113,6 +117,19 @@ function packGrid(assets, gridComputed, maxScale = 1, scaleFreq = 0, existingBlo
 
       let found = false;
       const roll = seed != null ? mulberry32(hashCell(seed, c, r)) : Math.random;
+      if (weighted) {
+        const place = (scale) => {
+          const fits = assets.filter(a => canPlace(c, r, a.cols * scale, a.rows * scale));
+          if (!fits.length) return false;
+          const asset = pickAsset(fits, roll());
+          markOccupied(c, r, asset.cols * scale, asset.rows * scale, asset.id);
+          placed.push(makeBlock(asset, c, r, asset.cols * scale, asset.rows * scale));
+          return true;
+        };
+        if (shouldScale && roll() * 100 < scaleFreq && place(Math.floor(roll() * (maxScale - 1)) + 2)) continue;
+        if (!place(1)) occupied[r][c] = true;
+        continue;
+      }
       if (seed != null) {
         // Where this cell starts looking in the pool, and the neighbours' shapes.
         poolIdx = Math.floor(roll() * pool.length);

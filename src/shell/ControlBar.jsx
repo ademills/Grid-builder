@@ -110,6 +110,12 @@ function SelectionFill() {
   );
 }
 
+// The pickers show this many shapes at a time, enabled ones first; searching finds the rest.
+const PICKER_LIMIT = 120;
+const MoreShapes = ({ count }) => (count > PICKER_LIMIT
+  ? <div style={{ gridColumn: '1 / -1', padding: 6, opacity: 0.6, fontSize: 11 }}>{count - PICKER_LIMIT} more — search to find them</div>
+  : null);
+
 // Stamp shape chooser: random from the enabled shapes, or one shape.
 function StampShape() {
   const stampAsset = useAppStore(s => s.toolOptions.stampAsset);
@@ -142,7 +148,7 @@ function StampShape() {
               <span className={styles.diceIcon}><DiceIcon size={16} /></span>
               <span>Random</span>
             </button>
-            {shown.map(a => (
+            {shown.slice(0, PICKER_LIMIT).map(a => (
               <button key={a.id}
                 className={`${styles.assetCell} ${a.id === stampAsset ? styles.assetCellActive : ''} ${!enabledAssetIds.has(a.id) ? styles.assetCellOff : ''}`}
                 onClick={() => { setToolOption({ stampAsset: a.id }); setOpen(false); }} title={`${a.name} (${a.size})`}>
@@ -150,6 +156,7 @@ function StampShape() {
                 <span>{a.name}</span>
               </button>
             ))}
+            <MoreShapes count={shown.length} />
           </div>
         </div>
       )}
@@ -158,16 +165,18 @@ function StampShape() {
 }
 
 // The selection's shape: a random one from the enabled shapes, or one picked
-// from the library (shapes with a different footprint are left as they are).
+// from the library. Scaled shapes keep their size where the new one can fill it.
 function SelectionShape() {
   const selection = useAppStore(s => s.editorCommands?.selection);
+  const [enabledAssetIds] = useDocField('enabledAssetIds');
   const [query, setQuery] = useState('');
   const { open, setOpen, ref: popRef } = usePopover();
   const assets = useAllAssets();
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? assets.filter(a => a.name.toLowerCase().includes(q)) : assets;
-  }, [assets, query]);
+    return (q ? assets.filter(a => a.name.toLowerCase().includes(q)) : [...assets])
+      .sort((a, b) => (enabledAssetIds.has(b.id) - enabledAssetIds.has(a.id)));
+  }, [assets, query, enabledAssetIds]);
   if (!selection) return null;
   return (
     <span className={styles.popAnchor} ref={popRef}>
@@ -180,13 +189,14 @@ function SelectionShape() {
           <input className={styles.popSearch} placeholder="Search shapes…" value={query} autoFocus
             onChange={e => setQuery(e.target.value)} spellCheck={false} />
           <div className={styles.assetGrid}>
-            {shown.map(a => (
+            {shown.slice(0, PICKER_LIMIT).map(a => (
               <button key={a.id} className={styles.assetCell} title={`${a.name} (${a.size})`}
                 onClick={() => { selection.swapShape(a); setOpen(false); }}>
                 <img src={assetThumb(a)} alt="" />
                 <span>{a.name}</span>
               </button>
             ))}
+            <MoreShapes count={shown.length} />
           </div>
         </div>
       )}

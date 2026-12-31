@@ -3,10 +3,15 @@ import { useDocField } from '../store/useDocField';
 import { useAppStore } from '../store/appStore';
 import { useEditor } from '../editor/EditorContext';
 import { useAllAssets } from '../utils/assetRegistry';
+import { withoutNumber } from '../builtinAssets';
 import { blockSlotColours } from '../utils/blockColours';
 import { assetThumb } from './panelUtils';
 import { SwatchColourField } from './SwatchColourField';
 import { formatLength } from '../utils/units';
+import { suits } from '../shapes/blocks';
+import { JOINS } from '../utils/shapeStroke';
+import { Segmented } from './controls';
+import { kindOf, defaultSize } from '../shapes/geometry';
 import styles from './Panel.module.css';
 
 const BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay', 'soft-light', 'hard-light',
@@ -53,12 +58,15 @@ export function InfoPanel() {
   const single = selected.length === 1 ? selected[0] : null;
 
   const assets = useAllAssets();
-  const footprint = selected.length ? common(selected, b => `${b.cols}x${b.rows}`) : MIXED;
   const shapeOptions = useMemo(() => {
-    if (footprint === MIXED) return [];
-    const [c, r] = footprint.split('x').map(Number);
-    return assets.filter(a => (a.cols ?? 1) === c && (a.rows ?? 1) === r);
-  }, [assets, footprint]);
+    const sets = new Map();
+    for (const a of assets) {
+      if (!selected.every(b => suits(b, a))) continue;
+      if (!sets.has(a.theme)) sets.set(a.theme, []);
+      sets.get(a.theme).push(a);
+    }
+    return [...sets];
+  }, [assets, selected]);
 
   const pointer = (
     <div className={styles.gridInfo} style={{ marginTop: 10 }}>
@@ -87,6 +95,9 @@ export function InfoPanel() {
   const current = assets.find(a => a.id === shapeId);
   const lockedCount = selected.length - editable.length;
   const set = selectionActions.setProps;
+  // Size: every selected shape scaled, or every one a split.
+  const sizeKind = common(selected, b => { const a = assets.find(x => x.id === b.assetId); return a ? kindOf(a) : 'fixed'; });
+  const size = common(selected, b => b.size ?? defaultSize(assets.find(x => x.id === b.assetId)));
   const slots = single ? blockSlotColours(single, colourCtx) ?? [] : [];
   // Outline (5.9): the document's, none, or the shape's own.
   const outlineKind = common(selected, b => (!b.stroke ? 'document' : b.stroke.off ? 'none' : 'custom'));
@@ -94,7 +105,7 @@ export function InfoPanel() {
   const docStroke = shapeStroke ?? {};
   const setOutline = kind => set({
     stroke: kind === 'document' ? undefined : kind === 'none' ? { off: true }
-      : { width: docStroke.width ?? 3, hex: docStroke.hex ?? '#000000', swatch: docStroke.swatch ?? null, align: docStroke.align ?? 'outside' },
+      : { width: docStroke.width ?? 3, hex: docStroke.hex ?? '#000000', swatch: docStroke.swatch ?? null, align: docStroke.align ?? 'outside', join: docStroke.join ?? 'round' },
   });
 
   return (
@@ -108,7 +119,7 @@ export function InfoPanel() {
 
       <div className={styles.formRow}>
         <span className={styles.label}>Shape</span>
-        {footprint === MIXED ? (
+        {!shapeOptions.length ? (
           <span className={styles.gridNote} style={{ margin: 0 }}>Shapes of different sizes</span>
         ) : (
           <div className={styles.sliderRow}>
@@ -116,11 +127,31 @@ export function InfoPanel() {
             <select className={styles.select} value={shapeId === MIXED ? '' : shapeId ?? ''}
               onChange={e => { const a = assets.find(x => x.id === e.target.value); if (a) selectionActions.setShape(a); }}>
               {shapeId === MIXED && <option value="" disabled>Mixed</option>}
-              {shapeOptions.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+              {shapeOptions.map(([theme, list]) => (
+                <optgroup key={theme} label={theme.split(' / ').map(withoutNumber).join(' / ')}>
+                  {list.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </optgroup>
+              ))}
             </select>
           </div>
         )}
       </div>
+
+      {(sizeKind === 'size' || sizeKind === 'split') && (
+        <div className={styles.formRow}>
+          <span className={styles.label}>{sizeKind === 'split' ? 'Split' : 'Size'}</span>
+          <div className={styles.sliderRow}>
+            <input type="range" className={styles.slider} min={sizeKind === 'split' ? 5 : 20} max={sizeKind === 'split' ? 95 : 200} step={1}
+              value={Math.round((size === MIXED ? defaultSize(null) : size) * 100)}
+              onChange={e => selectionActions.setShapeSize(+e.target.value / 100, { coalesce: true })} />
+            <span className={styles.sliderVal}>{size === MIXED ? 'Mixed' : `${Math.round(size * 100)}%`}</span>
+            {sizeKind === 'size' && selected.some(b => b.fit === 'own') && (
+              <button className={styles.addQuickBtn} onClick={() => selectionActions.setShapeSize(null)}
+                title="Follow the document's sizes again (Properties › Shapes)">Reset</button>
+            )}
+          </div>
+        </div>
+      )}
 
       {single && (
         <div className={styles.formRow}>
@@ -188,6 +219,15 @@ export function InfoPanel() {
             <span className={styles.label}>Colour</span>
             <SwatchColourField value={ownStroke.hex} title="Outline colour"
               onChange={(hex, swatch) => set({ stroke: { ...ownStroke, hex, swatch: swatch ?? null } })} />
+          </div>
+          <div className={styles.formRow}>
+            <span className={styles.label}>Align</span>
+            <Segmented value={ownStroke.align ?? docStroke.align ?? 'centre'} onChange={align => set({ stroke: { ...ownStroke, align } })}
+              options={[{ key: 'inside', label: 'Inside' }, { key: 'centre', label: 'Centre' }, { key: 'outside', label: 'Outside' }]} />
+          </div>
+          <div className={styles.formRow}>
+            <span className={styles.label}>Corners</span>
+            <Segmented value={ownStroke.join ?? docStroke.join ?? 'round'} onChange={join => set({ stroke: { ...ownStroke, join } })} options={JOINS} />
           </div>
         </>
       )}

@@ -1,4 +1,5 @@
 import { colorizeSvg } from '../utils/colorize';
+import { shapeMarkup, kindOf, defaultColours } from '../shapes/geometry';
 
 // Small helpers shared by the panels.
 
@@ -36,14 +37,15 @@ const THUMB_BG = ['#24232a'];
 
 // Thumbnails are the same for every document, so build each once.
 const thumbCache = new Map();
-export function assetThumb(asset) {
-  let url = thumbCache.get(asset.id);
+export function assetThumb(asset, mode = defaultColours(asset)) {
+  const key = `${asset.id}|${mode}`;
+  let url = thumbCache.get(key);
   if (!url) {
-    const clean = colorizeSvg(asset.svgContent, 'uniform', THUMB_PALETTE, 0, 0, THUMB_BG)
+    const clean = colorizeSvg(shapeMarkup(asset, asset.shape && kindOf(asset) === 'size' ? 0.8 : undefined, mode), 'uniform', THUMB_PALETTE, 0, 0, THUMB_BG)
       .replace(/^<\?xml[^>]*\?>\s*/i, '')
       .replace(/<!DOCTYPE[^>]*>\s*/gi, '');
     url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(clean)}`;
-    thumbCache.set(asset.id, url);
+    thumbCache.set(key, url);
   }
   return url;
 }

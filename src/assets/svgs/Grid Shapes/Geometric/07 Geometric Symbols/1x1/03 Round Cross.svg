@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Round Cross</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M175 175L175 75C175 -25 325 -25 325 75L325 175 425 175C525 175 525 325 425 325L325 325 325 425C325 525 175 525 175 425L175 325 75 325C-25 325 -25 175 75 175Z"/>
+  </g>
+</svg>

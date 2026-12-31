@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Ambiguous Hexagon</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M250 0.1 466.45 125.05 466.45 374.95 250 499.9 33.55 374.95 33.55 125.05ZM250 97 382.5 173.5 382.5 326.5 250 403 117.5 326.5 117.5 173.5Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M293.6 174.45 337.2 250 293.6 325.55 206.4 325.55 162.8 250 206.4 174.45Z"/>
+  </g>
+</svg>

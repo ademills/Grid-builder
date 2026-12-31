@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Colonnade</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 0 500 0 500 100 0 100ZM0 400 500 400 500 500 0 500Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M0 100 100 100 100 400 0 400ZM200 100 300 100 300 400 200 400ZM400 100 500 100 500 400 400 400Z"/>
+  </g>
+</svg>

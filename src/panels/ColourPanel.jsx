@@ -3,6 +3,7 @@ import { useDocField } from '../store/useDocField';
 import { useEditor } from '../editor/EditorContext';
 import { useAppStore } from '../store/appStore';
 import { ImagePicker, InfoTip, Toggle } from './controls';
+import { ColourMix } from './ColourMix';
 import { SwatchRoleField } from './SwatchColourField';
 import { normalizeHex, hslToHex } from './panelUtils';
 import { addSwatchGroup } from '../utils/colourGuide';
@@ -208,6 +209,8 @@ export function ColourPanel() {
             {COLOUR_MODES.map(m => <option key={m.key} value={m.key}>{(linework && m.lineworkLabel) || m.label}</option>)}
           </select>
         </div>
+
+        {shownMode === 'random' && <ColourMix linework={linework} />}
 
         {colorMode === 'uniform' && !linework && (
           <>

@@ -22,11 +22,17 @@ import { colorizeSvg, colorizeSvgByImage, buildColourRemap, applyColorTemperatur
 import { save as tauriSaveDialog } from '@tauri-apps/plugin-dialog';
 import { invoke } from '@tauri-apps/api/core';
 import { writeTextFile, writeFile } from '@tauri-apps/plugin-fs';
-import { buildGridCells, sampleFrameColours, loadShapeLibrary } from './utils/shapeLibraryRender';
+import { sampledColours, blockImageColours } from './utils/imageColours';
+import { dressBlocks, refitBlocks, withShape, withArt, sizeOfFit, suits } from './shapes/blocks';
+import { fillsAt, kindOf } from './shapes/geometry';
+import { neckLines, neckPath } from './shapes/merge';
+import { mergeBlocks } from './workers/mergeClient';
+import { useMergedShapes } from './hooks/useMergedShapes';
 import { assetById, allAssets, useAllAssets } from './utils/assetRegistry';
 import { useHistory } from './hooks/useHistory';
 import { runFillInWorker } from './workers/fillClient';
-import { fillGrid } from './utils/binPack';
+import { fillGrid, hashCell } from './utils/binPack';
+import { pickAsset, weighAssets } from './utils/mix';
 import { FILLS, FILLS_BY_ID } from './modes/gridBuilder/fills';
 import { pickSurprise } from './modes/gridBuilder/surprise';
 import { useDocumentStore } from './store/documentStore';
@@ -136,7 +142,7 @@ function addOutline(g, outline, scale, idBase) {
       const clip = document.createElementNS(FLAT_SVG_NS, 'clipPath');
       clip.setAttribute('id', `${idBase}-${n++}`);
       const shape = el.cloneNode(false);
-      for (const a of ['transform', 'stroke', 'stroke-width', 'stroke-linejoin', 'fill', 'opacity', 'fill-opacity']) shape.removeAttribute(a);
+      for (const a of ['transform', 'stroke', 'stroke-width', 'stroke-linejoin', 'stroke-miterlimit', 'fill', 'opacity', 'fill-opacity']) shape.removeAttribute(a);
       clip.appendChild(shape);
       el.parentNode.insertBefore(clip, el);
       el.setAttribute('clip-path', `url(#${clip.getAttribute('id')})`);
@@ -144,10 +150,37 @@ function addOutline(g, outline, scale, idBase) {
   }
 }
 
+// Outside outlines on shapes drawn one by one: as on the canvas, every cell
+// goes under every line, and every line under the shapes, so a shape's line
+// isn't cut off by the next cell or drawn over the next shape. Moves the first
+// element and the second's line out of the exported shape `g` into `under`.
+function moveUnder(g, under) {
+  const [cell, shape] = [...g.querySelectorAll('[paint-order="stroke"]')];
+  const flat = (el) => { for (let e = el?.parentNode; e && e !== g; e = e.parentNode) if (e.hasAttribute('transform')) return false; return !!el; };
+  const place = (el, into) => {
+    const at = document.createElementNS(FLAT_SVG_NS, 'g');
+    at.setAttribute('transform', g.getAttribute('transform'));
+    at.appendChild(el);
+    into.appendChild(at);
+  };
+  const split = (el, into) => {
+    const line = el.cloneNode(true);
+    line.setAttribute('fill', 'none');
+    line.removeAttribute('paint-order');
+    place(line, into);
+    for (const a of [...el.attributes]) if (a.name.startsWith('stroke') || a.name === 'paint-order') el.removeAttribute(a.name);
+  };
+  if (!flat(cell)) return;
+  split(cell, under.cellLines);
+  place(cell, under.cells);
+  if (flat(shape)) split(shape, under.lines);
+}
+
 function buildFlatSvgElement({
   placedBlocks, workArea, gridComputed, colorMode, activePalette, activeBgColors,
   canvasBg, imagePixels, activeGradientSettings, meshSettings, randomReverseEnabled, colourRemap,
   backdropSrc, backdropSettings, blendMode, layer = 'all', includeWireframes = false, swatchMap, shapeStroke,
+  merged = null, seams = false, paletteMix = null,
 }) {
   // Hidden layers (Layers panel) are left out of every export.
   placedBlocks = placedBlocks.filter(b => !b.hidden);
@@ -247,7 +280,95 @@ function buildFlatSvgElement({
     return el;
   };
 
+  // Shapes joined by colour (workers/mergeClient.js): a group for each colour,
+  // a path for each separate area. Areas share their edges, so an outline
+  // beside one goes under its colour's areas, and later colours cover the other
+  // half (see drawJoined in ShapeCanvas.jsx); `seams` draws each a hair over, for image exports.
+  if (merged) {
+    const outline = resolveShapeStroke({}, shapeStroke, swatchMap ?? {});
+    const beside = outline && outline.align !== 'centre', inside = beside && outline.align === 'inside';
+    const at = `translate(${exportMX} ${exportMY})`;
+    const edge = () => {
+      const path = document.createElementNS(FLAT_SVG_NS, 'path');
+      path.setAttribute('d', merged.edge);
+      path.setAttribute('transform', at);
+      return path;
+    };
+    // Lines across the places where areas only just join (neckLines).
+    const across = (i) => {
+      const lines = neckLines(merged.groups, i, { align: outline.align, width: outline.width * FLAT_SVG_EXPORT_UNIT }, inside ? (k) => -k : undefined);
+      if (!lines.length) return [];
+      const path = document.createElementNS(FLAT_SVG_NS, 'path');
+      path.setAttribute('d', neckPath(lines));
+      path.setAttribute('transform', at);
+      if (!beside) path.setAttribute('stroke-linecap', 'round');
+      return [path];
+    };
+    (inside ? [...merged.groups].reverse() : merged.groups).forEach(({ colour, pieces }, n) => {
+      const g = document.createElementNS(FLAT_SVG_NS, 'g');
+      g.setAttribute('data-merged', colour);
+      for (const d of pieces) {
+        const path = document.createElementNS(FLAT_SVG_NS, 'path');
+        path.setAttribute('d', d);
+        path.setAttribute('fill', colour);
+        path.setAttribute('fill-rule', 'evenodd');
+        path.setAttribute('transform', at);
+        if (seams && !outline) { path.setAttribute('stroke', colour); path.setAttribute('stroke-width', '1.5'); }
+        g.appendChild(path);
+      }
+      if (beside) {
+        const lines = document.createElementNS(FLAT_SVG_NS, 'g');
+        lines.setAttribute('data-outline', '');
+        lines.append(...g.cloneNode(true).childNodes);
+        addOutline(lines, { ...outline, align: 'centre', width: outline.width * 2, fill: false }, 1, '');
+        if (inside) {
+          const clip = document.createElementNS(FLAT_SVG_NS, 'clipPath');
+          clip.setAttribute('id', `outline-edge-${n}`);
+          clip.appendChild(edge());
+          lines.prepend(clip);
+          lines.setAttribute('clip-path', `url(#outline-edge-${n})`);
+        }
+        g.prepend(lines);
+        const necks = document.createElementNS(FLAT_SVG_NS, 'g');
+        necks.setAttribute('data-necks', '');
+        necks.append(...across(inside ? merged.groups.length - 1 - n : n));
+        if (necks.children.length) {
+          addOutline(necks, { ...outline, align: 'centre', width: outline.width * 2, fill: false }, 1, '');
+          g.append(necks);
+        }
+      }
+      blocksGroup.appendChild(g);
+    });
+    if (inside) {
+      const lines = document.createElementNS(FLAT_SVG_NS, 'g');
+      lines.setAttribute('data-merged-lines', '');
+      lines.appendChild(edge());
+      addOutline(lines, { ...outline, fill: false }, 1, 'outline-merged');
+      blocksGroup.appendChild(lines);
+    }
+    // Centred outlines go over every area, or the next colour's fill would cover half.
+    if (outline && !beside) {
+      const lines = document.createElementNS(FLAT_SVG_NS, 'g');
+      lines.setAttribute('data-merged-lines', '');
+      for (const g of [...blocksGroup.children]) {
+        lines.append(...(outline.fill ? g.cloneNode(true) : g).childNodes);
+        if (!outline.fill) g.remove();
+      }
+      merged.groups.forEach((_, i) => lines.append(...across(i)));
+      addOutline(lines, { ...outline, align: 'centre', fill: false }, 1, 'outline-merged');
+      blocksGroup.appendChild(lines);
+    }
+  }
+
+  const under = {};
+  for (const [key, name] of [['cellLines', 'Cell outlines'], ['cells', 'Cells'], ['lines', 'Shape outlines']]) {
+    under[key] = document.createElementNS(FLAT_SVG_NS, 'g');
+    under[key].setAttribute('data-under', name);
+    blocksGroup.appendChild(under[key]);
+  }
+
   placedBlocks.forEach((block, index) => {
+    if (merged?.ids.has(block.id)) return;
     const imgBx = gridOriginX + block.gridCol * cellSize;
     const imgBy = gridOriginY + block.gridRow * cellSize;
     const imgBw = block.cols * cellSize;
@@ -376,7 +497,7 @@ function buildFlatSvgElement({
       svgText = colorizeSvg(block.svgContent, colorMode, blockPalette, block.colorSeed ?? 0, block.colorOffset ?? 0, activeBgColors,
         colorMode === 'gradient' ? { gridCol: block.gridCol, gridRow: block.gridRow, gridCols: gridComputed.cols, gridRows: gridComputed.rows, ...activeGradientSettings } : null,
         colorMode === 'mesh' ? { gridCol: block.gridCol, gridRow: block.gridRow, gridCols: gridComputed.cols, gridRows: gridComputed.rows, ...meshSettings } : null,
-        resolvePins(block, swatchMap ?? {}));
+        resolvePins(block, swatchMap ?? {}), paletteMix);
     } else {
       svgText = block.svgContent;
     }
@@ -407,8 +528,11 @@ function buildFlatSvgElement({
     for (const child of [...blockRoot.childNodes]) g.appendChild(document.importNode(child, true));
     const outline = resolveShapeStroke(block, shapeStroke, swatchMap ?? {});
     if (outline) addOutline(g, outline, scale, `outline-${index}`);
+    const plain = (block.opacity ?? 1) >= 1 && (!block.blendMode || block.blendMode === 'normal');
+    if (outline?.align === 'outside' && plain && !backdropSettings?.cutout) moveUnder(g, under);
     blocksGroup.appendChild(withAppearance(g, block, index));
   });
+  for (const g of Object.values(under)) if (!g.children.length) g.remove();
 
   // Cutout (7.3): the shapes become holes in a solid overlay. They move into
   // a mask (black = hole) and the shapes layer holds the masked overlay.
@@ -656,7 +780,7 @@ export function DocumentEditor({ mode: appMode }) {
     paletteKey,
     shapeColors, setShapeColors,
     bgColors, setBgColors,
-    effectivePalette,
+    effectivePalette, paletteMix,
     activeBgColors,
   } = useColorPalette();
 
@@ -685,13 +809,6 @@ export function DocumentEditor({ mode: appMode }) {
       reverseColor: Math.random() * 100 < randomReversePct,
     })));
   }, [randomReversePct]);
-
-  const handleRandomRerun = useCallback(() => {
-    setPlacedBlocks(prev => prev.map(b => ({
-      ...b,
-      colorSeed: Math.floor(Math.random() * 0x80000000),
-    })));
-  }, []);
 
   // Gradient
   const [gradientSettings] = useDocField('gradientSettings');
@@ -768,9 +885,11 @@ export function DocumentEditor({ mode: appMode }) {
 
 
   const libraryAssets = useAllAssets();
+  // The shapes fills pick from, weighted by the Assets panel's shares.
+  const [shapeMix] = useDocField('shapeMix');
   const activeAssets = useMemo(
-    () => libraryAssets.filter(a => enabledAssetIds.has(a.id)),
-    [libraryAssets, enabledAssetIds]
+    () => weighAssets(libraryAssets.filter(a => enabledAssetIds.has(a.id)), shapeMix),
+    [libraryAssets, enabledAssetIds, shapeMix]
   );
 
   const [placedBlocks, setPlacedBlocks] = useDocField('placedBlocks');
@@ -818,19 +937,6 @@ export function DocumentEditor({ mode: appMode }) {
   const [effects] = useDocField('effects');
   const liveEffects = effectsActive(effects) && effects.preview;
 
-  // shapeLibrary.json (~200KB) is only needed for image-mode colorization,
-  // never for normal block placement/colouring — load
-  // it off the startup path and warm its render cache once it's ready.
-  const [shapeLibrary, setShapeLibrary] = useState(null);
-  useEffect(() => {
-    let cancelled = false;
-    loadShapeLibrary().then(lib => {
-      if (cancelled) return;
-      setShapeLibrary(lib);
-    });
-    return () => { cancelled = true; };
-  }, []);
-
   // Step 1: extract pixel buffer when image or work area changes. A Linework
   // layer can use Image colour mode on its own.
   const [lineworkLayersRaw] = useDocField('lineworkSettings');
@@ -871,21 +977,32 @@ export function DocumentEditor({ mode: appMode }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imageColour, imageSrc, workArea.width, workArea.height]);
 
-  // Virtual cell state — flat array of { id, libKey, cellX, cellY, cellW, cellH }.
-  // Memoized so it only recomputes on block or grid geometry changes, not image changes.
-  const gridCells = useMemo(
-    () => buildGridCells(placedBlocks, gridComputed),
-    [placedBlocks, gridComputed]
-  );
-
-  // Colour-tolerance remap for image mode — computed from sampled slot colours so the
-  // slider live-updates the preview without a separate full render pass.
+  // Colour-tolerance remap for image mode — computed from the colours the image
+  // gives each shape, so the slider live-updates the preview.
   const imageColourRemap = useMemo(() => {
-    if (colorMode !== 'image' || !imagePixels || !gridCells.length || !shapeLibrary || imageColourTolerance <= 0)
-      return null;
-    const allFills = sampleFrameColours(gridCells, shapeLibrary.shapes, imagePixels, workArea.width, workArea.height);
-    return buildColourRemap(allFills, imageColourTolerance) ?? null;
-  }, [colorMode, imagePixels, gridCells, shapeLibrary, imageColourTolerance, workArea.width, workArea.height]);
+    if (colorMode !== 'image' || !imagePixels || imageColourTolerance <= 0) return null;
+    return buildColourRemap(sampledColours(placedBlocks, gridComputed, imagePixels), imageColourTolerance);
+  }, [colorMode, imagePixels, placedBlocks, gridComputed, imageColourTolerance]);
+
+  const colourCtx = useMemo(() => ({
+    colorMode, palette: activePalette, bgOptions: activeBgColors, gridComputed,
+    gradientSettings: activeGradientSettings, meshSettings, randomReverseEnabled, swatchMap, mix: paletteMix,
+  }), [colorMode, activePalette, activeBgColors, gridComputed, activeGradientSettings, meshSettings, randomReverseEnabled, swatchMap, paletteMix]);
+
+  // ── Shapes (shapes/blocks.js) ───────────────────────────────────────────────
+  const [shapeFit] = useDocField('shapeFit');
+  const [shapeColours] = useDocField('shapeColours');
+  const [shapeTurns] = useDocField('shapeTurns');
+  const [mergeShapes] = useDocField('mergeShapes');
+  const shapeDoc = useMemo(() => ({ shapeFit, shapeColours, shapeTurns }), [shapeFit, shapeColours, shapeTurns]);
+  const reshape = useCallback((block, asset) => withShape(block, asset, shapeDoc), [shapeDoc]);
+  // Touching areas of one colour become single shapes, on the canvas and in
+  // exports. Cutout uses the shapes without their backgrounds, so it doesn't.
+  const merging = appMode === 'gridBuilder' && mergeShapes && !backdropSettings?.cutout && (colorMode !== 'image' || !!imagePixels);
+  const mergeCtx = useMemo(() => (colorMode === 'image' && imagePixels && gridComputed
+    ? { ...colourCtx, coloursOf: (b) => blockImageColours(b, gridComputed, imagePixels, imageColourRemap) }
+    : colourCtx), [colourCtx, colorMode, imagePixels, gridComputed, imageColourRemap]);
+  const merged = useMergedShapes(placedBlocks, mergeCtx, merging);
 
   // ── History ────────────────────────────────────────────────────────────────
   const {
@@ -917,7 +1034,7 @@ export function DocumentEditor({ mode: appMode }) {
     placedBlocks, setPlacedBlocks,
     gridComputed, viewTransform,
     activeAssets, colorMode,
-    pushHistory, syncHistorySize,
+    pushHistory, syncHistorySize, reshape,
   });
 
   // Wrap undo/redo to also clear selection
@@ -1020,7 +1137,7 @@ export function DocumentEditor({ mode: appMode }) {
         colorSeed: Math.floor(Math.random() * 0x80000000),
         colorOffset: 0,
       }));
-      setPlacedBlocks([...locked, ...blocks]);
+      setPlacedBlocks([...locked, ...dressBlocks(blocks, { ...shapeDoc, around: locked, colourCtx, pool: activeAssetsRef.current })]);
     }, 150);
     return () => clearTimeout(autoFillTimerRef.current);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1178,9 +1295,9 @@ export function DocumentEditor({ mode: appMode }) {
     if (result.error) { showToast(result.error); return; }
     const current = placedBlocksRef.current;
     pushHistory(current, { label: 'Fill Gaps' });
-    setPlacedBlocks([...current, ...result.blocks.map(decorate)]);
+    setPlacedBlocks([...current, ...dressBlocks(result.blocks.map(decorate), { ...shapeDoc, around: current, colourCtx, pool: activeAssets })]);
     syncHistorySize();
-  }, [fillInWorker, pushHistory, setPlacedBlocks, syncHistorySize, decorate, showToast]);
+  }, [fillInWorker, pushHistory, setPlacedBlocks, syncHistorySize, decorate, showToast, shapeDoc, colourCtx, activeAssets]);
 
   // Current settings for each fill, by fill id.
   const fillSettingsById = useMemo(() => ({
@@ -1197,7 +1314,8 @@ export function DocumentEditor({ mode: appMode }) {
   // Locked shapes (Layers panel) survive every fill; the fill packs around them.
   // A packSeed makes the result repeatable: the same seed and settings give
   // the same layout and colours (live preview re-runs a fill this way).
-  const computeFill = useCallback(async (fillId, settings = fillSettingsById[fillId], { packSeed = null } = {}) => {
+  // `colours` stands in for the document's colours when they're about to change.
+  const computeFill = useCallback(async (fillId, settings = fillSettingsById[fillId], { packSeed = null, colours = colourCtx } = {}) => {
     const locked = placedBlocksRef.current.filter(b => b.locked && b.type !== 'wireframe');
     // The silhouette is rasterised here (it needs the DOM); the worker packs its cells.
     let maskCells = null;
@@ -1228,18 +1346,21 @@ export function DocumentEditor({ mode: appMode }) {
     const result = await fillInWorker(fillId, settings, { existing: locked, maskCells, packSeed, regionPlan });
     if (result.error || result.stale) return result;
     const rng = packSeed == null ? Math.random : mulberry32(packSeed ^ 0x5bd1e995);
-    // Mondrian and Golden Ratio set their own colour seeds.
-    const shapes = fillId === 'mondrian' || fillId === 'golden'
-      ? result.blocks.map(b => ({ ...b, ...randomOpacity(rng) }))
-      : result.blocks.map(decorateWith(rng));
+    const ownSeeds = fillId === 'mondrian' || fillId === 'golden'; // from their Seed setting
+    const shapes = dressBlocks(result.blocks.map(ownSeeds ? b => ({ ...b, ...randomOpacity(rng) }) : decorateWith(rng)), {
+      ...shapeDoc, around: locked, seed: ownSeeds ? settings.seed : packSeed, colourCtx: colours,
+      // Colour Regions gives each region its own shapes, so they aren't swapped.
+      pool: fillId === 'regions' ? null : activeAssets,
+    });
     // The standard fill keeps the active layout's wireframe placeholders.
     const wireframes = fillId === 'standard' && layoutGridMask ? placedBlocksRef.current.filter(b => b.type === 'wireframe') : [];
     return { blocks: [...wireframes, ...locked, ...shapes] };
-  }, [fillInWorker, fillSettingsById, decorateWith, randomOpacity, layoutGridMask, gridComputed, imagePixels, activeAssets]);
+  }, [fillInWorker, fillSettingsById, decorateWith, randomOpacity, layoutGridMask, gridComputed, imagePixels, activeAssets, shapeDoc, colourCtx]);
 
   // The design the last fill made, while it's untouched: { fillId, packSeed,
   // blocks }. Live preview (below) re-runs that fill when its settings change.
   const liveFill = useRef(null);
+  const fillsRunning = useRef(0);
   const newPackSeed = () => Math.floor(Math.random() * 0x80000000);
   const blocksNow = useCallback(() => useDocumentStore.getState().docs[docId]?.state.placedBlocks, [docId]);
 
@@ -1248,7 +1369,8 @@ export function DocumentEditor({ mode: appMode }) {
   // opts.packSeed repeats a layout (presets); opts.label names the step.
   const runFill = useCallback(async (fillId, settings, fields, opts = {}) => {
     const packSeed = opts.packSeed ?? newPackSeed();
-    const result = await computeFill(fillId, settings, { packSeed });
+    fillsRunning.current++;
+    const result = await computeFill(fillId, settings, { packSeed }).finally(() => { fillsRunning.current--; });
     if (result.stale) return false;
     if (result.error) { showToast(result.error); return false; }
     pushHistory(placedBlocksRef.current, { label: opts.label ?? `Fill — ${FILLS_BY_ID[fillId]?.label ?? fillId}`, fields });
@@ -1280,6 +1402,73 @@ export function DocumentEditor({ mode: appMode }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveFillSettings]);
 
+  // New random colours for the same shapes, still carried on from cell to cell.
+  const handleRandomRerun = useCallback(() => {
+    setPlacedBlocks(prev => dressBlocks(prev.map(b => ({ ...b, colorSeed: Math.floor(Math.random() * 0x80000000) })), { ...shapeDoc, colourCtx, coloursOnly: true }));
+  }, [setPlacedBlocks, shapeDoc, colourCtx]);
+
+  // Another colour mode, or more or fewer colours: an untouched fill keeps its
+  // shapes and picks colours that suit the new ones, or shapes would get their
+  // background's colour and stop lining up.
+  const recolourKey = `${colorMode}|${activePalette.length}|${activeBgColors.length}|${colorMode === 'random' ? paletteMix ?? '' : ''}`;
+  const recolourPrev = useRef(recolourKey);
+  useEffect(() => {
+    if (recolourPrev.current === recolourKey) return;
+    recolourPrev.current = recolourKey;
+    const live = liveFill.current;
+    if (appMode !== 'gridBuilder' || isRestoring() || !live || fillsRunning.current || blocksNow() !== live.blocks) return;
+    // Starting from the fill's seed, so sliding a share back brings back the same colours.
+    const loose = live.blocks.filter(b => !b.locked && !b.colorLocked).map(b => ({ ...b, colorSeed: hashCell(live.packSeed, b.gridCol, b.gridRow) >>> 1 }));
+    const done = new Map(dressBlocks(loose, {
+      ...shapeDoc, colourCtx, coloursOnly: true, seed: live.packSeed, around: live.blocks.filter(b => b.locked || b.colorLocked),
+    }).map(b => [b.id, b]));
+    const next = live.blocks.map(b => done.get(b.id) ?? b);
+    liveFill.current = { ...live, blocks: next };
+    setPlacedBlocks(next);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recolourKey]);
+
+  // Shape sizes and colour modes: placed shapes follow the sliders in place.
+  const refitKey = `${shapeFit.contained},${shapeFit.crop}`;
+  const refitPrev = useRef({ refitKey, shapeColours });
+  useEffect(() => {
+    const prev = refitPrev.current;
+    if (prev.refitKey === refitKey && prev.shapeColours === shapeColours) return;
+    refitPrev.current = { refitKey, shapeColours };
+    if (appMode !== 'gridBuilder' || isRestoring()) return;
+    const blocks = blocksNow();
+    const next = blocks && refitBlocks(blocks, { shapeFit, shapeColours });
+    if (!next || next === blocks) return;
+    if (liveFill.current?.blocks === blocks) liveFill.current = { ...liveFill.current, blocks: next };
+    setPlacedBlocks(next);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refitKey, shapeColours]);
+
+  // Settings that change which size, turn or shape a cell gets re-run the
+  // fill while its design is untouched, with the same seed. So does a size at
+  // which another shape starts to fill its cell, when those are skipped.
+  const rerunKey = useMemo(() => {
+    const full = !shapeFit.skipFull ? [] : activeAssets.filter(a => a.shape && kindOf(a) === 'size'
+      && ((shapeFit.modes.cropped && fillsAt(a) <= shapeFit.crop) || (shapeFit.modes.contained && fillsAt(a) <= shapeFit.contained))).map(a => a.id);
+    return JSON.stringify([shapeFit.modes, shapeFit.ratios, shapeFit.skipFull, shapeFit.connect, shapeTurns, full, shapeMix]);
+  }, [shapeFit, shapeTurns, activeAssets, shapeMix]);
+  const rerunPrev = useRef(rerunKey);
+  useEffect(() => {
+    if (rerunPrev.current === rerunKey) return;
+    rerunPrev.current = rerunKey;
+    if (appMode !== 'gridBuilder' || isRestoring()) return;
+    const timer = setTimeout(async () => {
+      const live = liveFill.current;
+      if (!live || fillsRunning.current || blocksNow() !== live.blocks) return;
+      const result = await computeFill(live.fillId, live.settings, { packSeed: live.packSeed });
+      if (result.stale || result.error || liveFill.current !== live || blocksNow() !== live.blocks) return;
+      setPlacedBlocks(result.blocks);
+      liveFill.current = { ...live, blocks: result.blocks };
+    }, 60);
+    return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rerunKey]);
+
   // Surprise Me: a random fill with random settings, a random palette and a
   // fresh seed, as one undo step. Grid size and enabled shapes stay as they are.
   const surpriseMe = useCallback(async () => {
@@ -1294,7 +1483,10 @@ export function DocumentEditor({ mode: appMode }) {
       if (!state) return;
       const merged = fill.settingsKey ? { ...state[fill.settingsKey], ...settings } : undefined;
       const packSeed = newPackSeed();
-      const result = await computeFill(fill.id, merged, { packSeed });
+      // A palette only shows in a palette-based colour mode.
+      const colorMode = state.colorMode === 'none' || (state.colorMode === 'image' && !imagePixels) ? 'random' : state.colorMode;
+      const extra = state.shapeColors.filter(c => c.source === 'custom' && c.enabled).map(c => c.hex);
+      const result = await computeFill(fill.id, merged, { packSeed, colours: { ...colourCtx, colorMode, palette: [...palette.colours, ...extra], mix: null } });
       if (result.stale) return;
       if (result.error) continue;
 
@@ -1312,8 +1504,8 @@ export function DocumentEditor({ mode: appMode }) {
           ...now.shapeColors.filter(c => c.source === 'custom' || pinned.has(c.id))
             .map(c => (c.source === 'custom' ? c : { ...c, enabled: false, source: 'custom' })),
         ],
-        // A palette only shows in a palette-based colour mode.
-        colorMode: now.colorMode === 'none' || (now.colorMode === 'image' && !imagePixels) ? 'random' : now.colorMode,
+        colorMode,
+        colourMix: {},
         ...(fill.settingsKey ? { [fill.settingsKey]: merged } : {}),
       };
       const before = Object.fromEntries(Object.keys(next).map(k => [k, now[k]]));
@@ -1326,7 +1518,7 @@ export function DocumentEditor({ mode: appMode }) {
       return;
     }
     showToast('Surprise Me couldn’t find a fill that works here — try again');
-  }, [activeAssets, gridComputed, docId, imagePixels, computeFill, pushHistory, setPlacedBlocks, syncHistorySize, showToast]);
+  }, [activeAssets, gridComputed, docId, imagePixels, computeFill, colourCtx, pushHistory, setPlacedBlocks, syncHistorySize, showToast]);
 
   // Sourced from the app's active theme rather than its own colour pickers
   // — changing the palette/background reshapes future knotwork fills too.
@@ -1718,7 +1910,7 @@ export function DocumentEditor({ mode: appMode }) {
     // The colour modes in use: the document's and any layer's own.
     const modes = new Set([colorMode, ...lineworkSettings.layers.map(l => l.colorMode)]);
     const str = JSON.stringify([
-      LINEWORK_ENGINE, lineworkDesign(lineworkSettings), gridComputed.cols, gridComputed.rows, colorMode, activePalette, lineworkRoles,
+      LINEWORK_ENGINE, lineworkDesign(lineworkSettings), gridComputed.cols, gridComputed.rows, colorMode, activePalette, lineworkRoles, modes.has('random') ? paletteMix : null,
       modes.has('gradient') ? activeGradientSettings : null, modes.has('mesh') ? meshSettings : null,
       modes.has('image') ? imageSrc : null,
       lineworkSettings.inkFromImage ? [backdropSrc, backdropSettings.fit, !!backdropPixels] : null,
@@ -1729,7 +1921,7 @@ export function DocumentEditor({ mode: appMode }) {
     let h = 0x811c9dc5;
     for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619) >>> 0;
     return `${h.toString(36)}-${str.length.toString(36)}`;
-  }, [isLinework, gridComputed, lineworkSettings, colorMode, activePalette, lineworkRoles, activeGradientSettings, meshSettings, imageSrc, backdropSrc, backdropSettings.fit, backdropPixels, fillSettingsById, silhouetteTick, imagePixels, activeLayoutId, swatchMap]);
+  }, [isLinework, gridComputed, lineworkSettings, colorMode, activePalette, lineworkRoles, activeGradientSettings, meshSettings, imageSrc, backdropSrc, backdropSettings.fit, backdropPixels, fillSettingsById, silhouetteTick, imagePixels, activeLayoutId, swatchMap, paletteMix]);
 
   // With a page layout active, a Linework design fills the layout's grid areas.
   const lineworkAreas = useMemo(() => (activeLayout && gridComputed
@@ -1763,7 +1955,7 @@ export function DocumentEditor({ mode: appMode }) {
       maskFor: lineworkMaskFor(settings), maskShapeFor: lineworkMaskShapeFor(settings), baseGround: !!settings.groundSwatch, areas,
     });
     const fills = lineworkColours(items, {
-      colorMode, palette: activePalette, ...lineworkRoles,
+      colorMode, palette: activePalette, mix: paletteMix, ...lineworkRoles,
       gradient: activeGradientSettings, mesh: meshSettings, imagePixels,
       toArtboard: (x, y) => [gridOriginX + (x / LINEWORK_CELL) * cellSize, gridOriginY + (y / LINEWORK_CELL) * cellSize],
       backdropPixels, backdropFit: backdropSettings.fit, inkFromImage: settings.inkFromImage,
@@ -1779,7 +1971,7 @@ export function DocumentEditor({ mode: appMode }) {
       ...(it.opacity != null && it.opacity < 1 ? { opacity: it.opacity } : {}),
       ...(it.layer > 0 ? { groupId: `linework-plate-${it.layerId}` } : {}),
     }));
-  }, [gridComputed, lineworkAreas, lineworkMaskFor, lineworkMaskShapeFor, colorMode, activePalette, lineworkRoles, activeGradientSettings, meshSettings, imagePixels, backdropPixels, backdropSettings.fit, swatchMap]);
+  }, [gridComputed, lineworkAreas, lineworkMaskFor, lineworkMaskShapeFor, colorMode, activePalette, lineworkRoles, activeGradientSettings, meshSettings, imagePixels, backdropPixels, backdropSettings.fit, swatchMap, paletteMix]);
 
   const lineworkLast = useRef(null);   // the settings the current blocks were built from
   const lineworkLabel = useRef(null);  // history label for the next settings change
@@ -2199,11 +2391,6 @@ export function DocumentEditor({ mode: appMode }) {
 
   // What the colour modes need to resolve any block's colours — the Layers
   // panel uses it to group blocks by what's actually on screen.
-  const colourCtx = useMemo(() => ({
-    colorMode, palette: activePalette, bgOptions: activeBgColors, gridComputed,
-    gradientSettings: activeGradientSettings, meshSettings, randomReverseEnabled, swatchMap,
-  }), [colorMode, activePalette, activeBgColors, gridComputed, activeGradientSettings, meshSettings, randomReverseEnabled, swatchMap]);
-
   // ── Export ─────────────────────────────────────────────────────────────────
 
   const handleExport = useCallback(async (options = {}) => {
@@ -2227,7 +2414,8 @@ export function DocumentEditor({ mode: appMode }) {
       : backdropSettings;
 
     const commonBuildArgs = {
-      placedBlocks, workArea, gridComputed, colorMode, activePalette, activeBgColors,
+      merged: merging ? await mergeBlocks(placedBlocks, mergeCtx) : null, seams: format !== 'svg',
+      placedBlocks, workArea, gridComputed, colorMode, activePalette, activeBgColors, paletteMix,
       canvasBg, imagePixels, activeGradientSettings, meshSettings, randomReverseEnabled,
       colourRemap: imageColourRemap, swatchMap, shapeStroke,
       backdropSrc, backdropSettings: effectiveBackdropSettings, blendMode,
@@ -2374,7 +2562,7 @@ export function DocumentEditor({ mode: appMode }) {
     } catch (err) {
       alert('Export failed: ' + err.message);
     }
-  }, [placedBlocks, gridComputed, workArea, colorMode, activePalette, activeBgColors, canvasBg, imagePixels, activeGradientSettings, meshSettings, randomReverseEnabled, imageColourRemap, backdropSrc, backdropSettings, blendMode, swatchMap, shapeStroke, shapeColors, bgColors, docId, colourCtx, groupNames, effects, units, showToast, radialRepeat]);
+  }, [placedBlocks, gridComputed, workArea, colorMode, activePalette, activeBgColors, canvasBg, imagePixels, activeGradientSettings, meshSettings, randomReverseEnabled, imageColourRemap, backdropSrc, backdropSettings, blendMode, swatchMap, shapeStroke, shapeColors, bgColors, docId, colourCtx, groupNames, effects, units, showToast, radialRepeat, merging, mergeCtx, paletteMix]);
 
   // Full-canvas data URI for the Meander single-motif tile preview --
   // same buildFlatSvgElement path handleExport uses, so the preview always
@@ -2383,20 +2571,20 @@ export function DocumentEditor({ mode: appMode }) {
   const tilePreviewDataUri = useMemo(() => {
     if (appMode !== 'knotwork' || !showTilePreview || !placedBlocks.length || !gridComputed) return null;
     const { svgEl } = buildFlatSvgElement({
-      placedBlocks, workArea, gridComputed, colorMode, activePalette, activeBgColors,
+      placedBlocks, workArea, gridComputed, colorMode, activePalette, activeBgColors, paletteMix,
       canvasBg, imagePixels, activeGradientSettings, meshSettings, randomReverseEnabled,
       colourRemap: imageColourRemap, backdropSrc, backdropSettings, blendMode, swatchMap,
     });
     const svgString = new XMLSerializer().serializeToString(svgEl);
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgString)}`;
-  }, [appMode, showTilePreview, placedBlocks, gridComputed, workArea, colorMode, activePalette, activeBgColors, canvasBg, imagePixels, activeGradientSettings, meshSettings, randomReverseEnabled, imageColourRemap, backdropSrc, backdropSettings, blendMode, swatchMap]);
+  }, [appMode, showTilePreview, placedBlocks, gridComputed, workArea, colorMode, activePalette, activeBgColors, canvasBg, imagePixels, activeGradientSettings, meshSettings, randomReverseEnabled, imageColourRemap, backdropSrc, backdropSettings, blendMode, swatchMap, paletteMix]);
 
   // Small PNG preview of the current design, used for recent-file cards on
   // the home screen. Same build path as Export so it matches the output.
   const buildThumbnail = useCallback(async (maxSide = 240, mime = 'image/png') => {
     if (!gridComputed) return null;
     const { svgEl } = buildFlatSvgElement({
-      placedBlocks, workArea, gridComputed, colorMode, activePalette, activeBgColors,
+      placedBlocks, workArea, gridComputed, colorMode, activePalette, activeBgColors, paletteMix,
       canvasBg, imagePixels, activeGradientSettings, meshSettings, randomReverseEnabled,
       colourRemap: imageColourRemap, backdropSrc, backdropSettings, blendMode, swatchMap, shapeStroke,
     });
@@ -2407,7 +2595,7 @@ export function DocumentEditor({ mode: appMode }) {
       Math.max(1, Math.round(workArea.height * ratio)),
     );
     return canvas.toDataURL(mime, 0.82);
-  }, [placedBlocks, gridComputed, workArea, colorMode, activePalette, activeBgColors, canvasBg, imagePixels, activeGradientSettings, meshSettings, randomReverseEnabled, imageColourRemap, backdropSrc, backdropSettings, blendMode, swatchMap, shapeStroke]);
+  }, [placedBlocks, gridComputed, workArea, colorMode, activePalette, activeBgColors, canvasBg, imagePixels, activeGradientSettings, meshSettings, randomReverseEnabled, imageColourRemap, backdropSrc, backdropSettings, blendMode, swatchMap, shapeStroke, paletteMix]);
 
   // ── Presets (4.23) ─────────────────────────────────────────────────────────
   // Saves the design's settings and colours under a name, with a thumbnail.
@@ -2642,17 +2830,19 @@ export function DocumentEditor({ mode: appMode }) {
       return c * size <= cols && r * size <= rows && !covered(p, c * size, r * size);
     });
     if (!fits.length) return null;
-    const asset = fits[Math.floor(Math.random() * fits.length)];
+    const asset = pickAsset(fits, Math.random());
     const scale = target && (asset.cols ?? 1) === target.cols && (asset.rows ?? 1) === target.rows ? 1 : size;
     const w = (asset.cols ?? 1) * scale, h = (asset.rows ?? 1) * scale;
     const { col, row } = placeFor(w, h);
-    const block = {
-      id: crypto.randomUUID(), assetId: asset.id, name: asset.name, svgContent: asset.svgContent,
+    const plain = {
+      id: crypto.randomUUID(), assetId: asset.id, name: asset.name,
       cols: w, rows: h, gridCol: col, gridRow: row,
       colorSeed: Math.floor(Math.random() * 0x80000000), colorOffset: 0,
     };
+    // A chosen shape is stamped the way up it's shown; a random one may be turned.
+    const [block] = dressBlocks([plain], { ...shapeDoc, shapeFit: { ...shapeFit, connect: 0 }, colourCtx, turn: toolOptions.stampAsset === 'random' });
     return { next: target ? blocks.map(b => (b.id === target.id ? block : b)) : [...blocks, block], block };
-  }, [gridComputed, toolOptions.stampAsset, toolOptions.brushSize, activeAssets]);
+  }, [gridComputed, toolOptions.stampAsset, toolOptions.brushSize, activeAssets, shapeDoc, shapeFit, colourCtx]);
 
   // Live symmetry (control bar): the grid positions mirroring an artboard
   // point, and the visible block (with u, v inside it) at each.
@@ -3145,14 +3335,22 @@ export function DocumentEditor({ mode: appMode }) {
       paint: () => paintIds(editable(), toolOptions.paintHex),
       // Info panel edits: `changes` is merged into every editable selected block.
       setProps: (changes, opts) => updateBlocks(editable(), b => ({ ...b, ...changes }), 'Edit Properties', opts),
-      // Swap the shape, keeping position and appearance. Only blocks with the
-      // same footprint change; colour pins are dropped (slots differ per shape).
+      // Swap the shape, keeping position and appearance. Only blocks the
+      // shape suits change; colour pins are dropped (slots differ per shape).
       setShape: (asset) => updateBlocks(editable(), b => {
-        if (b.type || b.cols !== (asset.cols ?? 1) || b.rows !== (asset.rows ?? 1)) return b;
-        const next = { ...b, assetId: asset.id, name: asset.name, svgContent: asset.svgContent };
-        delete next.slotPins;
-        return next;
+        if (b.type || !suits(b, asset)) return b;
+        return reshape(b, asset);
       }, 'Change Shape'),
+      // A size of its own (1 = the cell; a split's ratio), or null to follow
+      // the document's sizes again.
+      setShapeSize: (size, opts) => updateBlocks(editable(), b => {
+        const asset = b.type ? null : assetById(b.assetId);
+        const kind = kindOf(asset);
+        if (!asset || kind === 'fixed') return b;
+        if (kind === 'split') return size == null ? b : withArt({ ...b, size });
+        const fit = size == null ? (['contained', 'edge', 'cropped'].find(m => shapeFit.modes[m]) ?? 'edge') : 'own';
+        return withArt({ ...b, fit, size: size ?? sizeOfFit(fit, shapeFit) });
+      }, 'Shape Size', opts),
       randomOpacity: () => {
         const { min, max } = fillOpacity?.random ? fillOpacity : { min: 0.4, max: 1 };
         updateBlocks(editable(), b => ({ ...b, opacity: Math.round((min + Math.random() * (max - min)) * 100) / 100 }), 'Random Opacity');
@@ -3186,7 +3384,7 @@ export function DocumentEditor({ mode: appMode }) {
         syncHistorySize();
       },
     };
-  }, [placedBlocks, selectedIds, setSelectedIds, colourCtx, toolOptions.paintHex, updateBlocks, layerActions, paintIds, fillOpacity, showToast, pushHistory, setPlacedBlocks, syncHistorySize, groupNames, setGroupNames, handleRefreshSelected, handleRandomiseSelected, handleSwapSelected, handleToggleLockSelected]);
+  }, [placedBlocks, selectedIds, setSelectedIds, colourCtx, toolOptions.paintHex, updateBlocks, layerActions, paintIds, fillOpacity, showToast, pushHistory, setPlacedBlocks, syncHistorySize, groupNames, setGroupNames, handleRefreshSelected, handleRandomiseSelected, handleSwapSelected, handleToggleLockSelected, reshape, shapeFit]);
 
   // ── Pointer ────────────────────────────────────────────────────────────────
   // Where the pointer is over the artboard. The last position is kept after
@@ -3617,7 +3815,10 @@ export function DocumentEditor({ mode: appMode }) {
               radialRepeat={radialRepeat}
               gridCells={lineworkCells}
               blocks={movePreview?.ok ? movePreview.blocks : placedBlocks}
+              merged={merged}
+              holdMerged={!!shapeStroke?.enabled && !movePreview?.ok}
               colourCtx={colourCtx}
+              mergeCtx={mergeCtx}
               shapeStroke={appMode === 'gridBuilder' ? shapeStroke : null}
               swatchMap={swatchMap}
               imagePixels={imagePixels}

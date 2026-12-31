@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Tiered Stack</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 400 500 400 500 500 0 500ZM62.5 275 437.5 275 437.5 375 62.5 375ZM125 150 375 150 375 250 125 250ZM187.5 25 312.5 25 312.5 125 187.5 125Z"/>
+  </g>
+</svg>

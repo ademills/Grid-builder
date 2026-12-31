@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Square Door</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 500L0 250C0 111.95 111.95 0 250 0C388.05 0 500 111.95 500 250L500 500 375 500 375 250 125 250 125 500Z"/>
+  </g>
+</svg>

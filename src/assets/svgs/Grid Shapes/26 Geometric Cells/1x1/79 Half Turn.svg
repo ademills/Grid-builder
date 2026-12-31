@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Half Turn</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0.03 0.03 499.97 0.03 250 250Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M499.97 250C499.97 388.08 388.08 499.97 250 499.97 111.92 499.97 0.03 388.08 0.03 250Z"/>
+  </g>
+</svg>

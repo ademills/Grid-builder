@@ -9,7 +9,11 @@ import { useShapeStore } from '../store/shapeStore';
 const builtinById = new Map(ALL_BUILTIN_ASSETS.map(a => [a.id, a]));
 
 // A user shape as an asset: same fields as a built-in one.
-const asAsset = s => ({ ...s, size: `${s.cols}x${s.rows}`, theme: 'My shapes', builtin: false });
+// It takes a colour per slot chosen on import, when there's more than one.
+const asAsset = s => ({
+  ...s, size: `${s.cols}x${s.rows}`, theme: 'My shapes', builtin: false,
+  colours: new Set((s.svgContent.match(/data-slot="\d+"/g) ?? []).filter(k => k !== 'data-slot="0"' || !/id="background"/.test(s.svgContent))).size > 1 ? 'group' : 'single',
+});
 
 let cachedShapes = null;
 let cachedAssets = [];

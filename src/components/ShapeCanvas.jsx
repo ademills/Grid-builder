@@ -6,7 +6,12 @@ import { effectsActive } from '../effects/effectDefs';
 import { vectorFit } from '../utils/meanderBlocks';
 import { createEffectsRenderer } from '../effects/effectsRenderer';
 import { radialOn, wedgePoints, copyMatrix } from '../utils/kaleidoscope';
-import { resolveShapeStroke } from '../utils/shapeStroke';
+import { MITER_LIMIT, resolveShapeStroke } from '../utils/shapeStroke';
+import { blockMatrix } from '../utils/blockTransform';
+import { imageColoursFor } from '../utils/imageColours';
+import { UNIT } from '../shapes/geometry';
+import { neckLines, neckPath } from '../shapes/merge';
+import { canMerge } from '../shapes/blocks';
 import styles from './Canvas.module.css';
 
 // Draws the artboard and its shapes with the 2D canvas API instead of one SVG
@@ -25,7 +30,6 @@ const isShape = (b) => !b.type && !b.hidden;
 // Block colours change only with the block or the colour settings, so they're
 // cached per block object.
 const slotCache = new WeakMap();   // block → { ctx, colours }
-const imageCache = new WeakMap();  // block → { pixels, remap, colours }
 const vectorPaths = new WeakMap(); // vector block → Path2D
 
 function slotColoursFor(block, colourCtx) {
@@ -33,35 +37,6 @@ function slotColoursFor(block, colourCtx) {
   if (hit && hit.ctx === colourCtx) return hit.colours;
   const colours = blockSlotColours(block, colourCtx) ?? [];
   slotCache.set(block, { ctx: colourCtx, colours });
-  return colours;
-}
-
-const toHex = (r, g, b) => `#${[r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
-
-// Image colour mode: each paintable element takes the average image colour
-// at its anchor points, exactly as export (colorizeSvgByImage) samples it.
-function imageColoursFor(block, model, box, pixels, remap) {
-  const hit = imageCache.get(block);
-  if (hit && hit.pixels === pixels && hit.remap === remap) return hit.colours;
-  const { data, width, height, scaleX = 1, scaleY = 1 } = pixels;
-  const [vbX, vbY, vbW, vbH] = model.vb;
-  const s = Math.min(box.w / vbW, box.h / vbH);
-  const ox = box.x + (box.w - vbW * s) / 2 - vbX * s;
-  const oy = box.y + (box.h - vbH * s) / 2 - vbY * s;
-  const colours = model.elements.map(el => {
-    if (!el.paintable || !el.pts.length) return el.fixed && remap ? (remap[el.fixed] ?? el.fixed) : el.fixed;
-    let r = 0, g = 0, b = 0;
-    for (const [x, y] of el.pts) {
-      const px = Math.max(0, Math.min(Math.round((ox + x * s) * scaleX), width - 1));
-      const py = Math.max(0, Math.min(Math.round((oy + y * s) * scaleY), height - 1));
-      const i = (py * width + px) * 4;
-      r += data[i]; g += data[i + 1]; b += data[i + 2];
-    }
-    const n = el.pts.length;
-    const hex = toHex(r / n, g / n, b / n);
-    return remap ? (remap[hex] ?? hex) : hex;
-  });
-  imageCache.set(block, { pixels, remap, colours });
   return colours;
 }
 
@@ -143,36 +118,13 @@ function elementColours(block, model, box, p) {
   return model.elements.map(el => (el.paintable ? (slots[el.slot] ?? el.fixed) : el.fixed));
 }
 
-// A block's transform from shape (viewBox) coordinates to artboard
-// coordinates, as [a, b, c, d, e, f]: the viewBox fit, then Rotate / Reflect
-// about the block centre (as blockTransform.shapeTransform).
-function blockMatrix(block, model, box) {
-  const [vbX, vbY, vbW, vbH] = model.vb;
-  const s = Math.min(box.w / vbW, box.h / vbH);
-  let a = s, b = 0, c = 0, d = s;
-  let e = box.x + (box.w - vbW * s) / 2 - vbX * s;
-  let f = box.y + (box.h - vbH * s) / 2 - vbY * s;
-  const r = (((block.rotation ?? 0) % 360) + 360) % 360;
-  if (r || block.flipX || block.flipY) {
-    // p' = C + F·R·(p − C)
-    const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
-    const cos = Math.round(Math.cos((r * Math.PI) / 180)), sin = Math.round(Math.sin((r * Math.PI) / 180));
-    const fx = block.flipX ? -1 : 1, fy = block.flipY ? -1 : 1;
-    const m = [fx * cos, fy * sin, -fx * sin, fy * cos];
-    [a, b, c, d] = [m[0] * a + m[2] * b, m[1] * a + m[3] * b, m[0] * c + m[2] * d, m[1] * c + m[3] * d];
-    const ex = e - cx, ey = f - cy;
-    e = m[0] * ex + m[2] * ey + cx;
-    f = m[1] * ex + m[3] * ey + cy;
-  }
-  return [a, b, c, d, e, f];
-}
-
 // Strokes `path` as an outline (utils/shapeStroke.js) of `width` in the
 // current units: outside is drawn before the fill (the fill covers its inner
 // half), centre and inside after it (inside clipped to the shape).
-function strokeOutline(ctx, path, rule, colour, width, align) {
+function strokeOutline(ctx, path, rule, colour, width, align, join) {
   ctx.strokeStyle = colour;
-  ctx.lineJoin = 'round';
+  ctx.lineJoin = join;
+  ctx.miterLimit = MITER_LIMIT;
   if (align === 'inside') {
     ctx.save();
     ctx.clip(path, rule);
@@ -189,21 +141,87 @@ function strokeOutline(ctx, path, rule, colour, width, align) {
 // `base` is the view transform [k, ox, oy]: device px = artboard px × k + offset.
 // `stroke` is its outline (width in artboard px) or null.
 function paintBlock(ctx, block, model, box, colours, base, stroke) {
-  const [a, b, c, d, e, f] = blockMatrix(block, model, box);
+  const [a, b, c, d, e, f] = blockMatrix(block, model.vb, box);
   const [k, ox, oy] = base;
   ctx.setTransform(a * k, b * k, c * k, d * k, e * k + ox, f * k + oy);
   const w = stroke ? stroke.px / Math.hypot(a, b) : 0;   // in shape units
   model.elements.forEach((el, i) => {
     if (!colours[i]) return;
     ctx.globalAlpha = el.opacity;
-    if (stroke?.align === 'outside') strokeOutline(ctx, el.path, el.rule, stroke.colour, w, 'outside');
+    if (stroke?.align === 'outside') strokeOutline(ctx, el.path, el.rule, stroke.colour, w, 'outside', stroke.join);
     if (!stroke || stroke.fill) {
       ctx.fillStyle = colours[i];
       ctx.fill(el.path, el.rule);
     }
-    if (stroke && stroke.align !== 'outside') strokeOutline(ctx, el.path, el.rule, stroke.colour, w, stroke.align);
+    if (stroke && stroke.align !== 'outside') strokeOutline(ctx, el.path, el.rule, stroke.colour, w, stroke.align, stroke.join);
   });
   ctx.globalAlpha = 1;
+}
+
+// The merged shapes to draw, in artboard coordinates, if they're this design's.
+// With outlines on, the last ones stay up while new ones are made, so the
+// lines between joined shapes don't flash in and out.
+const mergedPaths = new WeakMap(); // merged → { regions: [{ colour, path }], edge, groups }, 500 units a cell
+function mergedFor(p) {
+  const { merged, blocks, mergeCtx, holdMerged } = p;
+  if (!merged || (!holdMerged && (merged.blocks !== blocks || merged.colourCtx !== mergeCtx))) return null;
+  if (!mergedPaths.has(merged)) {
+    mergedPaths.set(merged, {
+      regions: merged.groups.map(g => ({ colour: g.colour, path: new Path2D(g.pieces.join('')) })),
+      edge: new Path2D(merged.edge),
+      groups: merged.groups,
+    });
+  }
+  const { cellSize, gridOriginX, gridOriginY } = p.gridComputed;
+  const m = new DOMMatrix([cellSize / UNIT, 0, 0, cellSize / UNIT, gridOriginX, gridOriginY]);
+  const outline = resolveShapeStroke({}, p.shapeStroke, p.swatchMap);
+  const place = (path) => { const placed = new Path2D(); placed.addPath(path, m); return placed; };
+  const { regions, edge, groups } = mergedPaths.get(merged);
+  const order = outline?.align === 'inside' ? (i) => -i : undefined;
+  const necks = (i) => place(new Path2D(neckPath(neckLines(groups, i, { align: outline.align, width: outline.width * UNIT }, order))));
+  return {
+    regions: regions.map(({ colour, path }, i) => ({ colour, path: place(path), necks: outline && necks(i) })),
+    edge: place(edge),
+    stroke: outline && { ...outline, px: outline.width * cellSize },
+  };
+}
+
+// Regions share their edges, so each is drawn a hair over its own (in its
+// own colour) to hide the seam. An outline beside the edge is drawn under its
+// region: what's painted after covers the other half. Regions come biggest
+// first, so outlines fall outside the smaller ones; the other way round,
+// inside them, with the edge of the whole design to add.
+function drawJoined(ctx, { regions, edge, stroke }, k, dpr) {
+  ctx.globalAlpha = 1;
+  if (stroke && stroke.align !== 'centre') {
+    const inside = stroke.align === 'inside';
+    ctx.save();
+    if (inside) ctx.clip(edge, 'evenodd');
+    for (const { path, colour, necks } of inside ? [...regions].reverse() : regions) {
+      strokeOutline(ctx, path, 'evenodd', stroke.colour, stroke.px, 'outside', stroke.join);
+      ctx.fillStyle = colour;
+      ctx.fill(path, 'evenodd');
+      ctx.stroke(necks);
+    }
+    ctx.restore();
+    if (inside) strokeOutline(ctx, edge, 'evenodd', stroke.colour, stroke.px, 'inside', stroke.join);
+    return;
+  }
+  ctx.lineJoin = 'round';
+  if (!stroke || stroke.fill) {
+    ctx.lineWidth = (0.6 * dpr) / k;
+    for (const { path, colour } of regions) {
+      ctx.fillStyle = ctx.strokeStyle = colour;
+      ctx.fill(path, 'evenodd');
+      ctx.stroke(path);
+    }
+  }
+  if (stroke) {
+    for (const { path } of regions) strokeOutline(ctx, path, 'evenodd', stroke.colour, stroke.px, 'centre', stroke.join);
+    ctx.lineCap = 'round';
+    for (const { necks } of regions) ctx.stroke(necks);
+    ctx.lineCap = 'butt';
+  }
 }
 
 // Shapes on a grid never overlap, so paint order only matters within a
@@ -213,6 +231,9 @@ function paintBlock(ctx, block, model, box, colours, base, stroke) {
 //   layers[n]  = Map(key → { path, colour, alpha, rule })
 //   strokes[n] = Map(key → { path, colour, alpha, rule, px, align }) — outlines
 //   own        = blocks with opacity or a blend mode, composited one by one
+//   joined     = { regions: [{ path, colour }], edge, stroke } — shapes merged by
+//                colour (hooks/useMergedShapes.js), or null while they're
+//                drawn one by one
 function buildBatches(p) {
   const { cellSize, gridOriginX: gx, gridOriginY: gy } = p.gridComputed;
   const layers = [];
@@ -220,8 +241,9 @@ function buildBatches(p) {
   const own = [];
   // Cutout: only the shapes themselves are holes, not the cells behind them.
   const cut = !!p.backdropSettings?.cutout;
+  const joined = mergedFor(p);
   for (const block of p.blocks) {
-    if (!isShape(block)) continue;
+    if (!isShape(block) || (joined && canMerge(block))) continue;
     const model = getShapeModel(block.svgContent);
     if (!model) continue;
     const box = { x: gx + block.gridCol * cellSize, y: gy + block.gridRow * cellSize, w: block.cols * cellSize, h: block.rows * cellSize };
@@ -233,7 +255,7 @@ function buildBatches(p) {
       own.push({ block, model, box, colours, stroke });
       continue;
     }
-    const m = new DOMMatrix(blockMatrix(block, model, box));
+    const m = new DOMMatrix(blockMatrix(block, model.vb, box));
     model.elements.forEach((el, i) => {
       const colour = colours[i];
       if (!colour) return;
@@ -246,14 +268,14 @@ function buildBatches(p) {
       }
       if (stroke) {
         const layer = strokes[i] ??= new Map();
-        const key = `${stroke.colour}|${stroke.px}|${stroke.align}|${el.opacity}|${el.rule}`;
+        const key = `${stroke.colour}|${stroke.px}|${stroke.align}|${stroke.join}|${el.opacity}|${el.rule}`;
         let batch = layer.get(key);
-        if (!batch) layer.set(key, batch = { path: new Path2D(), colour: stroke.colour, alpha: el.opacity, rule: el.rule, px: stroke.px, align: stroke.align });
+        if (!batch) layer.set(key, batch = { path: new Path2D(), colour: stroke.colour, alpha: el.opacity, rule: el.rule, px: stroke.px, align: stroke.align, join: stroke.join });
         batch.path.addPath(el.path, m);
       }
     });
   }
-  return { layers, strokes, own };
+  return { layers, strokes, own, joined };
 }
 
 // View › Outline: every shape as a 1px line along its path, no fills or
@@ -265,9 +287,10 @@ function drawOutlines(ctx, p, batches, view, dpr) {
   ctx.strokeStyle = OUTLINE_INK;
   ctx.lineWidth = 1 / view.scale;
   ctx.lineJoin = 'round';
+  for (const { path } of batches.joined?.regions ?? []) ctx.stroke(path);
   for (const layer of batches.layers) for (const batch of layer?.values() ?? []) ctx.stroke(batch.path);
   for (const { block, model, box } of batches.own) {
-    const m = new DOMMatrix(blockMatrix(block, model, box));
+    const m = new DOMMatrix(blockMatrix(block, model.vb, box));
     for (const el of model.elements) {
       const path = new Path2D();
       path.addPath(el.path, m);
@@ -322,12 +345,13 @@ function drawShapes(ctx, p, batches, view, dpr) {
   const base = [k, dpr * view.x, dpr * view.y];
 
   ctx.setTransform(k, 0, 0, k, base[1], base[2]);
+  if (batches.joined) drawJoined(ctx, batches.joined, k, dpr);
   // Per element layer: outside outlines, then fills, then the other outlines.
   const outlines = (n, outside) => {
     for (const s of batches.strokes[n]?.values() ?? []) {
       if ((s.align === 'outside') !== outside) continue;
       ctx.globalAlpha = s.alpha;
-      strokeOutline(ctx, s.path, s.rule, s.colour, s.px, s.align);
+      strokeOutline(ctx, s.path, s.rule, s.colour, s.px, s.align, s.join);
     }
   };
   for (let n = 0; n < Math.max(batches.layers.length, batches.strokes.length); n++) {
@@ -515,10 +539,10 @@ export function ShapeCanvas(props) {
     const key = staticKey.current;
     if (!key || key.blocks !== p.blocks || key.colourCtx !== p.colourCtx || key.imagePixels !== p.imagePixels
       || key.colourRemap !== p.colourRemap || key.gridComputed !== p.gridComputed
-      || key.shapeStroke !== p.shapeStroke || key.swatchMap !== p.swatchMap || key.cutout !== !!p.backdropSettings?.cutout) {
+      || key.shapeStroke !== p.shapeStroke || key.swatchMap !== p.swatchMap || key.merged !== p.merged || key.mergeCtx !== p.mergeCtx || key.holdMerged !== p.holdMerged || key.cutout !== !!p.backdropSettings?.cutout) {
       staticKey.current = {
         blocks: p.blocks, colourCtx: p.colourCtx, imagePixels: p.imagePixels, colourRemap: p.colourRemap,
-        gridComputed: p.gridComputed, shapeStroke: p.shapeStroke, swatchMap: p.swatchMap, cutout: !!p.backdropSettings?.cutout,
+        gridComputed: p.gridComputed, shapeStroke: p.shapeStroke, swatchMap: p.swatchMap, merged: p.merged, mergeCtx: p.mergeCtx, holdMerged: p.holdMerged, cutout: !!p.backdropSettings?.cutout,
         batches: buildBatches(p),
       };
     }

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Double Turn</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 187.5C103.55 187.5 187.5 103.55 187.5 0L312.5 0C312.5 172.6 172.6 312.5 0 312.5Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M500 312.5C396.45 312.5 312.5 396.45 312.5 500L187.5 500C187.5 327.4 327.4 187.5 500 187.5Z"/>
+  </g>
+</svg>

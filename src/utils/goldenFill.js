@@ -1,4 +1,5 @@
 import { mulberry32 } from './rng';
+import { isWeighted, pickAsset } from './mix';
 
 const PHI = (1 + Math.sqrt(5)) / 2;
 const PHI_INV = 1 / PHI;
@@ -55,16 +56,20 @@ export function generateGoldenLayout(assets, gridComputed, settings) {
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
 
-  return regions.map((r, i) => ({
-    id: crypto.randomUUID(),
-    assetId: pool[i % pool.length].id,
-    cols: r.w,
-    rows: r.h,
-    svgContent: pool[i % pool.length].svgContent,
-    name: pool[i % pool.length].name,
-    gridCol: r.x,
-    gridRow: r.y,
-    colorSeed: Math.floor(rng() * 0x80000000),
-    colorOffset: 0,
-  }));
+  const weighted = isWeighted(assets);
+  return regions.map((r, i) => {
+    const asset = weighted ? pickAsset(assets, rng()) : pool[i % pool.length];
+    return {
+      id: crypto.randomUUID(),
+      assetId: asset.id,
+      cols: r.w,
+      rows: r.h,
+      svgContent: asset.svgContent,
+      name: asset.name,
+      gridCol: r.x,
+      gridRow: r.y,
+      colorSeed: Math.floor(rng() * 0x80000000),
+      colorOffset: 0,
+    };
+  });
 }

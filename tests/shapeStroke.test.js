@@ -5,11 +5,18 @@ const doc = { enabled: true, width: 4, hex: '#000000', swatch: null, align: 'out
 
 describe('shape outlines', () => {
   it('uses the document outline unless a shape has its own', () => {
-    expect(resolveShapeStroke({}, doc)).toEqual({ width: 0.04, colour: '#000000', align: 'outside', fill: true });
+    expect(resolveShapeStroke({}, doc)).toEqual({ width: 0.04, colour: '#000000', align: 'outside', join: 'round', fill: true });
     expect(resolveShapeStroke({ stroke: { off: true } }, doc)).toBeNull();
     expect(resolveShapeStroke({}, { ...doc, enabled: false })).toBeNull();
     // A shape's own outline works even when the document has none.
     expect(resolveShapeStroke({ stroke: { width: 2, hex: '#ff0000' } }, { ...doc, enabled: false }).colour).toBe('#ff0000');
+  });
+
+  it('takes a corner type, sharp ones with a limit the canvas shares', () => {
+    const s = resolveShapeStroke({}, { ...doc, join: 'miter' });
+    expect(strokeAttributes(s, 500, 1)).toMatchObject({ 'stroke-linejoin': 'miter', 'stroke-miterlimit': '4' });
+    expect(resolveShapeStroke({ stroke: { width: 2, join: 'bevel' } }, doc).join).toBe('bevel');
+    expect(resolveShapeStroke({}, { ...doc, join: 'nonsense' }).join).toBe('round');
   });
 
   it('follows a swatch and centres line art', () => {

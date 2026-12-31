@@ -140,7 +140,62 @@ export function tidySvg(svgEl, blocks, { groupBy = 'colour', reuse = false, prec
     const sub = new Map(); // group key → <g>
     const groupOrder = [];
     const groupNumber = new Map();
+    const lines = []; // outlines of merged shapes, which stay on top
+    const stacked = new Map(); // merged colours whose outlines rely on their order → place in it
     for (const el of [...shapesRoot.children]) {
+      const under = el.getAttribute('data-under');
+      if (under) { // cells and lines that go under every shape
+        el.removeAttribute('data-under');
+        cleanContent(el, precision);
+        el.setAttribute('id', idFor(under));
+        el.setAttribute('data-name', under);
+        continue;
+      }
+      if (el.hasAttribute('data-merged-lines')) {
+        el.removeAttribute('data-merged-lines');
+        cleanContent(el, precision);
+        el.setAttribute('id', idFor('Outlines'));
+        el.setAttribute('data-name', 'Outlines');
+        lines.push(el);
+        continue;
+      }
+      const joined = el.getAttribute('data-merged');
+      if (joined) {
+        // Shapes merged by colour: a path for each separate area.
+        el.removeAttribute('data-merged');
+        cleanContent(el, precision);
+        const swatch = colourName?.(joined);
+        const name = swatch ? `${swatch} ${joined}` : joined;
+        const group = groupBy === 'colour' ? named('g', name, `colour_${name.replace('#', '')}`) : el;
+        if (group === el) { el.setAttribute('id', idFor(`merged_${name.replace('#', '')}`)); el.setAttribute('data-name', `Merged ${name}`); }
+        const outline = el.querySelector(':scope > [data-outline]');
+        if (outline) {
+          outline.removeAttribute('data-outline');
+          outline.setAttribute('id', idFor(`outline_${joined.slice(1)}`));
+          outline.setAttribute('data-name', 'Outline');
+          if (group !== el) group.appendChild(outline);
+        }
+        const necks = el.querySelector(':scope > [data-necks]');
+        [...el.children].filter(c => c !== outline && c !== necks).forEach((area, i) => {
+          area.setAttribute('id', idFor(`area_${joined.slice(1)}_${i + 1}`));
+          area.setAttribute('data-name', `Area ${i + 1}`);
+          if (group !== el) group.appendChild(area);
+        });
+        if (necks) {
+          necks.removeAttribute('data-necks');
+          necks.setAttribute('id', idFor(`joins_${joined.slice(1)}`));
+          necks.setAttribute('data-name', 'Outline joins');
+          group.appendChild(necks);
+        }
+        if (group !== el) {
+          el.remove();
+          const key = outline ? `merged ${joined}` : joined;
+          if (outline) stacked.set(key, stacked.size - blocks.length);
+          sub.set(key, group);
+          groupOrder.push(key);
+        }
+        continue;
+      }
       const block = blocks[+el.getAttribute('data-block')];
       el.removeAttribute('data-block');
       cleanContent(el, precision);
@@ -168,10 +223,12 @@ export function tidySvg(svgEl, blocks, { groupBy = 'colour', reuse = false, prec
       if (!sub.has(key)) { sub.set(key, named('g', name, groupBy === 'colour' ? `colour_${name.replace('#', '')}` : name)); groupOrder.push(key); }
       sub.get(key).appendChild(el);
     }
-    // Biggest groups first, as in the Layers panel; "Ungrouped" last.
+    // Biggest groups first, as in the Layers panel; "Ungrouped" last. Merged
+    // colours with outlines go before those, in the order they came.
     groupOrder
-      .sort((a, b) => (a === '') - (b === '') || sub.get(b).children.length - sub.get(a).children.length)
+      .sort((a, b) => (stacked.get(a) ?? 1) - (stacked.get(b) ?? 1) || (a === '') - (b === '') || sub.get(b).children.length - sub.get(a).children.length)
       .forEach(k => shapesRoot.appendChild(sub.get(k)));
+    shapesRoot.append(...lines);
 
     if (reuse) reuseRepeats(svgEl, shapesRoot, make, idFor);
   }

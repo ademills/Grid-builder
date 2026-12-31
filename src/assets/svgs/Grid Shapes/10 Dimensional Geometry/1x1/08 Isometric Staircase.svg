@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Isometric Staircase</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0.1 362.2 132.7 362.2 132.7 234.7 265.3 234.7 265.3 107.2 387.7 107.2 387.7 479.5 0.1 479.5Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M408.1 107.2 499.9 40.9 499.9 413.2 408.1 479.5Z"/>
+    <path fill="#009D91" fill-rule="evenodd" d="M0.1 341.8 91.9 275.5 112.3 275.5 112.3 341.8ZM132.7 214.3 224.5 148 244.9 148 244.9 214.3ZM265.3 86.8 357.1 20.5 494.8 20.5 392.8 86.8Z"/>
+  </g>
+</svg>

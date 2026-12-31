@@ -1,4 +1,5 @@
 import { mulberry32 } from './rng';
+import { isWeighted, pickAsset } from './mix';
 
 export function generateMondrianLayout(assets, gridComputed, settings) {
   if (!assets.length || !gridComputed) return [];
@@ -49,16 +50,20 @@ export function generateMondrianLayout(assets, gridComputed, settings) {
   subdivide(0, 0, cols, rows, 0);
 
   const pool = [...assets];
-  return regions.map((r, i) => ({
-    id: crypto.randomUUID(),
-    assetId: pool[i % pool.length].id,
-    cols: r.w,
-    rows: r.h,
-    svgContent: pool[i % pool.length].svgContent,
-    name: pool[i % pool.length].name,
-    gridCol: r.x,
-    gridRow: r.y,
-    colorSeed: Math.floor(rng() * 0x80000000),
-    colorOffset: 0,
-  }));
+  const weighted = isWeighted(assets);
+  return regions.map((r, i) => {
+    const asset = weighted ? pickAsset(assets, rng()) : pool[i % pool.length];
+    return {
+      id: crypto.randomUUID(),
+      assetId: asset.id,
+      cols: r.w,
+      rows: r.h,
+      svgContent: asset.svgContent,
+      name: asset.name,
+      gridCol: r.x,
+      gridRow: r.y,
+      colorSeed: Math.floor(rng() * 0x80000000),
+      colorOffset: 0,
+    };
+  });
 }

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Forest</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0 375 75 125 150 375ZM350 375 425 125 500 375Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M150 375 250 0 350 375Z"/>
+    <path fill="#009D91" fill-rule="evenodd" d="M45 375 105 375 105 500 45 500ZM220 375 280 375 280 500 220 500ZM395 375 455 375 455 500 395 500Z"/>
+  </g>
+</svg>

@@ -3,14 +3,22 @@
 // scale with the grid. Align: 'centre' straddles the edge, 'inside' stays
 // within the shape, 'outside' sits around it (a sticker look). With fill
 // off, shapes are drawn as outlines only (line art), always centred.
+// Joined shapes (shapes/merge.js) share their edges, so there the line sits on
+// one side of each edge: outside is the side of the colour covering more.
 //
-// Document: shapeStroke = { enabled, width, hex, swatch, align, fill }
-// Block:    stroke = undefined (the document's) | { off: true } | { width?, hex?, swatch?, align? }
+// Document: shapeStroke = { enabled, width, hex, swatch, align, join, fill }
+// Block:    stroke = undefined (the document's) | { off: true } | { width?, hex?, swatch?, align?, join? }
 
 export const ALIGNS = ['inside', 'centre', 'outside'];
+export const JOINS = [
+  { key: 'round', label: 'Round' }, { key: 'miter', label: 'Sharp' }, { key: 'bevel', label: 'Bevel' },
+];
+// Sharp corners tighter than about 29° are bevelled, or their points would
+// shoot off. The canvas and SVG default to different limits, so both are told.
+export const MITER_LIMIT = 4;
 
 // The outline a block is drawn with — { width (fraction of a cell), colour,
-// align, fill } — or null for none.
+// align, join, fill } — or null for none.
 export function resolveShapeStroke(block, doc, swatchMap = {}) {
   const own = block.stroke;
   if (own?.off) return null;
@@ -21,6 +29,7 @@ export function resolveShapeStroke(block, doc, swatchMap = {}) {
     width: s.width / 100,
     colour: (s.swatch && swatchMap[s.swatch]) || s.hex || '#000000',
     align: fill && ALIGNS.includes(s.align) ? s.align : 'centre',
+    join: JOINS.some(j => j.key === s.join) ? s.join : 'round',
     fill,
   };
 }
@@ -34,7 +43,8 @@ export function strokeAttributes(stroke, unitWidth, scale) {
   const w = (stroke.width * unitWidth) / scale;
   attrs.stroke = stroke.colour;
   attrs['stroke-width'] = String(+(stroke.align === 'centre' ? w : w * 2).toFixed(3));
-  attrs['stroke-linejoin'] = 'round';
+  attrs['stroke-linejoin'] = stroke.join ?? 'round';
+  if (stroke.join === 'miter') attrs['stroke-miterlimit'] = String(MITER_LIMIT);
   if (stroke.align === 'outside') attrs['paint-order'] = 'stroke';
   return attrs;
 }

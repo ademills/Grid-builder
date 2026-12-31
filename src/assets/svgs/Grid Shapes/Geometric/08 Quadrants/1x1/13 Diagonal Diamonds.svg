@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Diagonal Diamonds</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M125 0 250 125 125 250 0 125ZM375 250 500 375 375 500 250 375Z"/>
+  </g>
+</svg>

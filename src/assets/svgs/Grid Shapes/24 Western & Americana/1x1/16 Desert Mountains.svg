@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Desert Mountains</title>
+  <g id="Shapes">
+    <path fill="#171525" fill-rule="evenodd" d="M0.1 499.9 250 125.05 499.9 499.9ZM187.55 374.95 250 250 312.45 374.95Z"/>
+    <path fill="#F24856" fill-rule="evenodd" d="M187.55 93.8C187.55 145.6 145.6 187.55 93.8 187.55 42.05 187.55 0.1 145.6 0.1 93.8 0.1 42.05 42.05 0.1 93.8 0.1 145.6 0.1 187.55 42.05 187.55 93.8Z"/>
+  </g>
+</svg>
