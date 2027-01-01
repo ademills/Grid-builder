@@ -21,7 +21,7 @@ const FIELD_LABELS = {
   gradientSettings: 'Gradient', meshSettings: 'Mesh', imageSrc: 'Image', imageColourTolerance: 'Image Tolerance',
   paletteExtractSettings: 'Palette Extractor', knotworkSettings: 'Meander Settings',
   lineworkSettings: 'Linework Settings', enabledAssetIds: 'Shapes', groupNames: 'Group Names',
-  backdropSrc: 'Backdrop', backdropSettings: 'Backdrop', effects: 'Effects',
+  backdropSrc: 'Backdrop', backdropSettings: 'Backdrop', effects: 'Treatments',
   activeLayoutId: 'Layout', shapeFit: 'Shape Sizes', shapeColours: 'Shape Colours', shapeTurns: 'Shape Rotation', mergeShapes: 'Merge Shapes',
   colourMix: 'Colour Mix', shapeMix: 'Shape Mix',
 };

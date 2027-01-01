@@ -5,16 +5,17 @@ import { isTauri } from '../shell/fileIO';
 // than the browser's canvas (16,384 px a side).
 const SCALES = isTauri ? [1, 2, 4, 8, 16] : [1, 2, 4];
 const MAX_SIDE = { png: isTauri ? 32768 : 16384, jpeg: 16384 };
+import { MAX_DRAWN_SIDE, MAX_TREATED_SIDE } from '../treatments/exportTreatment';
 import styles from '../panels/Panel.module.css';
 
-function Dialog({ title, onClose, children, width }) {
+function Dialog({ title, onClose, children, width, stay = false }) {
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose]);
   return (
-    <div className={styles.dialogBackdrop} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={styles.dialogBackdrop} onMouseDown={e => { if (!stay && e.target === e.currentTarget) onClose(); }}>
       <div className={styles.dialog} style={width ? { width } : undefined} role="dialog" aria-modal="true" aria-label={title}>
         <div className={styles.dialogHeader}>
           <span>{title}</span>
@@ -26,10 +27,26 @@ function Dialog({ title, onClose, children, width }) {
   );
 }
 
+// Shown while a treated image is drawn: job = { title, step, done, cancel }.
+export function ExportProgress({ job }) {
+  return (
+    <Dialog title={job.title} onClose={job.cancel} width={320} stay>
+      <div className={styles.sectionContent}>
+        <div className={styles.gridInfo} role="status">{job.step}…</div>
+        <progress value={job.done} max={1} style={{ width: '100%', accentColor: 'var(--chrome-accent)' }} />
+      </div>
+      <div className={styles.dialogFooter}>
+        <button className={styles.actionBtn} onClick={job.cancel} autoFocus>Cancel</button>
+      </div>
+    </Dialog>
+  );
+}
+
 // File → Export As…: format, scale and the options that apply to it.
-export function ExportDialog({ onClose, onExport, workArea, hasBackdrop, hasLayout, hasEffects, defaultScale = 1 }) {
+export function ExportDialog({ onClose, onExport, workArea, hasBackdrop, hasLayout, hasEffects, fullPage, defaultScale = 1 }) {
   const [format, setFormat] = useState('svg');
   const [scale, setScale] = useState(defaultScale);
+  const [customWidth, setCustomWidth] = useState(null); // as typed, or null for a scale button
   const [transparent, setTransparent] = useState(true);
   const [photoComposite, setPhotoComposite] = useState(false);
   const [jpegQuality, setJpegQuality] = useState(0.92);
@@ -43,7 +60,15 @@ export function ExportDialog({ onClose, onExport, workArea, hasBackdrop, hasLayo
   const [sepBlack, setSepBlack] = useState(false);
   const [plotter, setPlotter] = useState(false);
   const [penWidth, setPenWidth] = useState(0.3); // mm
-  const outScale = format === 'svg' ? 1 : scale;
+  const raster = format !== 'svg';
+  const px = Math.round(+customWidth);
+  const validWidth = customWidth == null || px >= 1;
+  const outScale = !raster ? 1 : customWidth != null && validWidth && workArea ? px / workArea.width : scale;
+  const treated = hasEffects && raster;
+  const maxSide = treated ? MAX_TREATED_SIDE : MAX_SIDE[format];
+  const tooLarge = raster && !!workArea && Math.max(workArea.width, workArea.height) * outScale > maxSide;
+  const scales = treated ? [1, 2, 4, 8, 16] : SCALES;
+  const canBeTransparent = !treated || !fullPage;
 
   return (
     <Dialog title="Export As" onClose={onClose}>
@@ -60,32 +85,40 @@ export function ExportDialog({ onClose, onExport, workArea, hasBackdrop, hasLayo
           </div>
         </div>
 
-        {format !== 'svg' && (
+        {raster && (
           <div className={styles.formRow}>
             <span className={styles.label}>Scale</span>
             <div className={styles.modeToggle}>
-              {SCALES.map(s => (
+              {scales.map(s => (
                 <button key={s}
-                  className={`${styles.modeBtn} ${scale === s ? styles.modeBtnActive : ''}`}
-                  onClick={() => setScale(s)}
+                  className={`${styles.modeBtn} ${customWidth == null && scale === s ? styles.modeBtnActive : ''}`}
+                  onClick={() => { setScale(s); setCustomWidth(null); }}
                 >{s}×</button>
               ))}
             </div>
           </div>
         )}
 
+        {raster && workArea && (
+          <label className={styles.formRow} title="Type any width in pixels; the height follows the artboard">
+            <span className={styles.label}>Width (px)</span>
+            <input type="number" className={styles.numberInput} min={1} step={1}
+              value={customWidth ?? Math.round(workArea.width * scale)} onChange={e => setCustomWidth(e.target.value)} />
+          </label>
+        )}
+
         {workArea && (
           <div className={styles.gridInfo}>
             Output size: {Math.round(workArea.width * outScale)} × {Math.round(workArea.height * outScale)} px
-            {format !== 'svg' && Math.max(workArea.width, workArea.height) * outScale > MAX_SIDE[format] && (
-              <span className={styles.snapNote}> — too large; {format.toUpperCase()} is limited to {MAX_SIDE[format].toLocaleString()} px a side</span>
+            {tooLarge && (
+              <span className={styles.snapNote}> — too large; {treated ? 'with treatments on, images are' : `${format.toUpperCase()} is`} limited to {maxSide.toLocaleString()} px a side</span>
             )}
           </div>
         )}
 
         {hasEffects && (
           <div className={styles.gridNote}>
-            {format === 'svg' ? 'Effects are raster-only, so this SVG is exported without them.' : 'Effects are applied (up to 16,384 px a side).'}
+            {format === 'svg' ? 'Treatments are made of pixels, so this SVG is exported without them.' : workArea && Math.max(workArea.width, workArea.height) * outScale > MAX_DRAWN_SIDE ? `Exported with your treatments, enlarged from ${MAX_DRAWN_SIDE.toLocaleString()} px.` : 'Exported with your treatments. Large images can take a few minutes.'}
           </div>
         )}
 
@@ -164,8 +197,14 @@ export function ExportDialog({ onClose, onExport, workArea, hasBackdrop, hasLayo
         {format === 'png' && (
           <label className={styles.formRow} style={{ cursor: 'pointer' }}>
             <span className={styles.label}>Transparent background</span>
-            <input type="checkbox" checked={transparent} onChange={e => setTransparent(e.target.checked)} />
+            <input type="checkbox" checked={transparent && canBeTransparent} disabled={!canBeTransparent} onChange={e => setTransparent(e.target.checked)} />
           </label>
+        )}
+
+        {format === 'png' && treated && (!canBeTransparent || transparent) && (
+          <div className={styles.gridNote}>
+            {canBeTransparent ? 'Glows and shadows outside the shapes are cut off on a transparent background.' : 'These treatments make their own background, so it can’t be transparent.'}
+          </div>
         )}
 
         {format === 'jpeg' && (
@@ -198,11 +237,12 @@ export function ExportDialog({ onClose, onExport, workArea, hasBackdrop, hasLayo
         <button
           className={`${styles.actionBtn} ${styles.actionBtnPrimary}`}
           autoFocus
+          disabled={tooLarge || (raster && !validWidth)}
           onClick={() => {
             onExport({
               format,
-              scale,
-              transparentBackground: format === 'png' && transparent,
+              scale: outScale,
+              transparentBackground: format === 'png' && transparent && canBeTransparent,
               jpegQuality,
               photoComposite,
               includeWireframeLayer: wireframeLayer,

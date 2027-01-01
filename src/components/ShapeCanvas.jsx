@@ -2,9 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { getShapeModel } from '../utils/shapeModel';
 import { blockSlotColours } from '../utils/blockColours';
 import { wireframeRects } from '../utils/layouts';
-import { effectsActive } from '../effects/effectDefs';
 import { vectorFit } from '../utils/meanderBlocks';
-import { createEffectsRenderer } from '../effects/effectsRenderer';
 import { radialOn, wedgePoints, copyMatrix } from '../utils/kaleidoscope';
 import { MITER_LIMIT, resolveShapeStroke } from '../utils/shapeStroke';
 import { blockMatrix } from '../utils/blockTransform';
@@ -464,32 +462,11 @@ function cutOut(ctx, p, view, dpr, colour) {
   ctx.globalCompositeOperation = 'source-over';
 }
 
-// Live raster effects: the background, shapes and image blocks are composited
-// into one canvas, which the effects shader draws onto the visible effects
-// canvas (the other two are hidden while it shows).
-let composite = null;
-function drawEffects(renderer, p, bg, fg, view, dpr, onImage) {
-  composite ??= document.createElement('canvas');
-  if (composite.width !== bg.width) composite.width = bg.width;
-  if (composite.height !== bg.height) composite.height = bg.height;
-  const ctx = composite.getContext('2d');
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, composite.width, composite.height);
-  ctx.drawImage(bg, 0, 0);
-  ctx.globalCompositeOperation = BLEND(p.blendMode);
-  const cssFilter = fg.style.filter;
-  if (cssFilter && !cssFilter.includes('url(')) ctx.filter = cssFilter;
-  ctx.drawImage(fg, 0, 0);
-  ctx.filter = 'none';
-  ctx.globalCompositeOperation = 'source-over';
-
-  // Image and vector blocks (e.g. Meander strands) live in the SVG layer, so
-  // draw them here too — unless Cutout already drew them into the shapes.
-  const k = dpr * view.scale;
-  if (!cutoutColour(p) && !radialOn(p.radialRepeat)) drawLayerBlocks(ctx, p, view, dpr, onImage);
-  renderer.render(composite, p.effects, {
-    k, off: [dpr * view.x, dpr * view.y], artSize: p.workArea, outW: bg.width, outH: bg.height,
-  });
+// Live treatments (hooks/useLiveTreatment.js): a finished picture of the
+// artboard, drawn at the current pan and zoom in place of the artwork.
+function drawTreated(ctx, p) {
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(p.treated, 0, 0, p.workArea.width, p.workArea.height);
 }
 
 // Sizes a canvas to the viewport at device resolution and sets the view.
@@ -508,8 +485,6 @@ export function ShapeCanvas(props) {
   const { viewportSize, blendMode } = props;
   const bgRef = useRef(null);
   const fgRef = useRef(null);
-  const fxRef = useRef(null);
-  const fxRenderer = useRef(undefined); // undefined: not tried yet; null: no WebGL
   const latest = useRef(props);
   const staticKey = useRef(null);  // batches for the current static content
   const [, setImageTick] = useState(0);
@@ -520,14 +495,17 @@ export function ShapeCanvas(props) {
     const dpr = window.devicePixelRatio || 1;
     const image = p.backdropSrc && !p.outline ? loadImage(p.backdropSrc, () => setImageTick(t => t + 1)) : null;
     const bg = prepare(bgRef.current, p.viewportSize, p.viewTransform, dpr);
+    const treated = !p.outline && (p.treated || p.awaitTreated);
+    fgRef.current.style.visibility = treated ? 'hidden' : '';
+    if (treated) {
+      // Until a document's first picture is ready, its paper shows alone.
+      if (p.treated) drawTreated(bg, p);
+      else drawBackground(bg, { ...p, backdropSettings: null, showGrid: false }, null);
+      return;
+    }
     drawBackground(bg, p.outline ? { ...p, canvasBg: '#ffffff', backdropSettings: null } : p, image);
     const fg = prepare(fgRef.current, p.viewportSize, p.viewTransform, dpr);
     if (!p.gridComputed) return;
-    if (p.outline) {
-      bgRef.current.style.visibility = '';
-      fgRef.current.style.visibility = '';
-      if (fxRef.current) fxRef.current.style.display = 'none';
-    }
     // Per-shape blend modes blend with what's behind them, so the background
     // is drawn into the shapes canvas too — unless a whole-layer blend mode
     // is in play, which applies to the shapes alone.
@@ -556,15 +534,6 @@ export function ShapeCanvas(props) {
     // Radial repeat: not in Outline (which shows the paths as built) or with Cutout.
     if (radialOn(p.radialRepeat) && !cutout) drawRadial(fg, p, batches, p.viewTransform, dpr, () => setImageTick(t => t + 1));
 
-    const live = effectsActive(p.effects) && p.effects.preview && fxRef.current;
-    if (live && fxRenderer.current === undefined) {
-      try { fxRenderer.current = createEffectsRenderer(fxRef.current); } catch (err) { console.error(err); fxRenderer.current = null; }
-    }
-    const showFx = live && !!fxRenderer.current;
-    bgRef.current.style.visibility = showFx ? 'hidden' : '';
-    fgRef.current.style.visibility = showFx ? 'hidden' : '';
-    if (fxRef.current) fxRef.current.style.display = showFx ? '' : 'none';
-    if (showFx) drawEffects(fxRenderer.current, p, bgRef.current, fgRef.current, p.viewTransform, dpr, () => setImageTick(t => t + 1));
   };
 
   // Redraw whenever anything drawn changes (React re-renders the editor for
@@ -582,7 +551,6 @@ export function ShapeCanvas(props) {
     <>
       <canvas ref={bgRef} className={styles.layerCanvas} style={{ width: viewportSize.width, height: viewportSize.height }} />
       <canvas ref={fgRef} className={styles.layerCanvas} style={{ width: viewportSize.width, height: viewportSize.height, ...fgStyle }} />
-      <canvas ref={fxRef} className={styles.layerCanvas} style={{ width: viewportSize.width, height: viewportSize.height, display: 'none' }} />
     </>
   );
 }

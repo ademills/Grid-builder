@@ -106,7 +106,7 @@ export function Inspector({ mode, groups }) {
   const dragRef = useRef(null);
 
   // A panel revealed by a menu command that lives in the column (e.g.
-  // Window › Effects in a mode where it's a section) needs no flyout.
+  // Window › Treatments in a mode where it's a section) needs no flyout.
   useEffect(() => {
     if (flyout && !open) setFlyout(null);
   }, [flyout, open, setFlyout]);

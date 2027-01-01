@@ -4,7 +4,7 @@ import { ContextMenu } from './components/ContextMenu';
 import { Inspector } from './shell/Inspector';
 import { MODE_REGISTRY } from './modes/registry';
 import { EditorContext } from './editor/EditorContext';
-import { ExportDialog, ShortcutsDialog } from './editor/Dialogs';
+import { ExportDialog, ExportProgress, ShortcutsDialog } from './editor/Dialogs';
 import { RecolourDialog } from './editor/RecolourDialog';
 import { ShapeCanvas } from './components/ShapeCanvas';
 import { PlacedBlocks } from './components/PlacedBlocks';
@@ -73,8 +73,9 @@ import { colourItems as lineworkColours } from './utils/linework/colour';
 import { pathD, contoursBounds } from './utils/linework/geometry';
 import { computeLineworkMask, layerMaskSettings } from './modes/linework/masks';
 import { LINEWORK_PRESETS, mergeLineworkSettings, newPlate, fitPlates, platesFromShapes, updateLayers, refreshShapePlates } from './modes/linework/settings';
-import { effectsActive } from './effects/effectDefs';
-import { applyEffectsToCanvas } from './effects/effectsRenderer';
+import { effectsActive, paintsPage } from './effects/effectDefs';
+import { exportTreated, MAX_TREATED_SIDE } from './treatments/exportTreatment';
+import { useLiveTreatment } from './hooks/useLiveTreatment';
 import './App.css';
 import styles from './DocumentEditor.module.css';
 
@@ -933,9 +934,8 @@ export function DocumentEditor({ mode: appMode }) {
     setBgColors(extractedPalette.map((hex, i) => ({ id: `extract-bg-${i}`, hex, enabled: true })));
   }, [extractedPalette, setBgColors]);
 
-  // Raster effects (Effects panel)
+  // Treatments (Treatments panel)
   const [effects] = useDocField('effects');
-  const liveEffects = effectsActive(effects) && effects.preview;
 
   // Step 1: extract pixel buffer when image or work area changes. A Linework
   // layer can use Image colour mode on its own.
@@ -2393,6 +2393,7 @@ export function DocumentEditor({ mode: appMode }) {
   // panel uses it to group blocks by what's actually on screen.
   // ── Export ─────────────────────────────────────────────────────────────────
 
+  const [exportJob, setExportJob] = useState(null); // a treated export in progress
   const handleExport = useCallback(async (options = {}) => {
     const {
       format = 'svg',
@@ -2503,13 +2504,48 @@ export function DocumentEditor({ mode: appMode }) {
     const filename = `grid-layout-${timestamp}.${extension}`;
     const transparentBg = format === 'png' && transparentBackground;
 
-    // Raster effects run on the GPU in the webview, so with any effect on the
-    // image is rendered there (up to the canvas limit) rather than in Rust.
-    const withEffects = effectsActive(effects);
+    // With treatments on: drawn in a worker (treatments/exportTreatment.js),
+    // with progress and a Cancel button.
+    if (effectsActive(effects)) {
+      if (Math.max(targetW, targetH) > MAX_TREATED_SIDE) {
+        alert(`With treatments on, images are limited to ${MAX_TREATED_SIDE.toLocaleString()} px a side. Reduce the export scale.`);
+        return;
+      }
+      let path = null;
+      if (isTauri) {
+        path = await tauriSaveDialog({
+          title: 'Export Image',
+          defaultPath: filename,
+          filters: [{ name: format.toUpperCase(), extensions: [extension] }],
+        });
+        if (!path) return;
+      }
+      try {
+        const { svgEl, exportW, exportH } = buildFlatSvgElement({ ...commonBuildArgs, seams: false });
+        radialSvg(svgEl, radialRepeat, { w: exportW, h: exportH });
+        const title = `Exporting ${targetW} × ${targetH} px`;
+        const job = exportTreated({
+          svgEl, width: targetW, height: targetH, background: canvasBg ?? '#ffffff', effects,
+          transparent: transparentBg && !paintsPage(effects),
+          onStep: (step, done) => setExportJob({ title, step, done, cancel: () => job.cancel() }),
+        });
+        const canvas = await job.promise;
+        if (!canvas) { showToast('Export cancelled'); return; }
+        const blob = await canvasToBlob(canvas, mimeType, format === 'jpeg' ? jpegQuality : undefined);
+        if (path) await writeFile(path, new Uint8Array(await blob.arrayBuffer()));
+        else downloadBlob(blob, filename);
+        showToast(`Exported ${path ? path.split(/[\\/]/).pop() : filename}`);
+      } catch (err) {
+        alert('Export failed: ' + (err.message ?? err));
+      } finally {
+        setExportJob(null);
+      }
+      return;
+    }
 
     // Desktop: rendered in Rust (src-tauri/src/raster.rs) — no canvas size
     // cap, flat memory use, and the UI stays responsive while it renders.
-    if (isTauri && !withEffects) {
+    if (isTauri) {
       const path = await tauriSaveDialog({
         title: 'Export Image',
         defaultPath: filename,
@@ -2532,7 +2568,7 @@ export function DocumentEditor({ mode: appMode }) {
     }
 
     if (targetW > MAX_CANVAS_DIMENSION || targetH > MAX_CANVAS_DIMENSION) {
-      alert(`Export dimensions (${targetW}×${targetH}px) exceed the ${MAX_CANVAS_DIMENSION}px canvas limit${withEffects ? ' for exports with effects' : ''}. Reduce the export scale.`);
+      alert(`Export dimensions (${targetW}×${targetH}px) exceed the ${MAX_CANVAS_DIMENSION}px canvas limit. Reduce the export scale.`);
       return;
     }
 
@@ -2544,9 +2580,7 @@ export function DocumentEditor({ mode: appMode }) {
       const { svgEl } = buildFlatSvgElement({ ...commonBuildArgs, layer: transparentBg ? 'shapes' : 'all' });
       { const vb = svgEl.getAttribute('viewBox').split(/\s+/).map(Number); radialSvg(svgEl, radialRepeat, { w: vb[2], h: vb[3] }); }
       const svgString = new XMLSerializer().serializeToString(svgEl);
-      if (withEffects) useAppStore.getState().showToast(`Exporting ${targetW} × ${targetH} px with effects…`);
-      let finalCanvas = await rasterizeSvgToCanvas(svgString, targetW, targetH, supersample);
-      if (withEffects) finalCanvas = applyEffectsToCanvas(finalCanvas, effects, workArea);
+      const finalCanvas = await rasterizeSvgToCanvas(svgString, targetW, targetH, supersample);
       const blob = await canvasToBlob(finalCanvas, mimeType, format === 'jpeg' ? jpegQuality : undefined);
       if (isTauri) {
         const path = await tauriSaveDialog({
@@ -3603,6 +3637,28 @@ export function DocumentEditor({ mode: appMode }) {
     };
   }, []);
 
+  // ── Treatments ──────────────────────────────────────────────────────────────
+  // The artwork as its export SVG, for the part map. Changes with anything
+  // that changes the artwork, which is what makes the canvas redraw.
+  const artBlocks = movePreview?.ok ? movePreview.blocks : placedBlocks;
+  const treatmentSource = useCallback(async () => {
+    const { svgEl, exportW, exportH } = buildFlatSvgElement({
+      merged: merging ? await mergeBlocks(artBlocks, mergeCtx) : null,
+      placedBlocks: artBlocks, workArea, gridComputed, colorMode, activePalette, activeBgColors, paletteMix,
+      canvasBg, imagePixels, activeGradientSettings, meshSettings, randomReverseEnabled,
+      colourRemap: imageColourRemap, swatchMap, shapeStroke, backdropSrc, backdropSettings, blendMode,
+    });
+    return radialSvg(svgEl, radialRepeat, { w: exportW, h: exportH });
+  }, [artBlocks, merging, mergeCtx, workArea, gridComputed, colorMode, activePalette, activeBgColors, paletteMix, canvasBg, imagePixels, activeGradientSettings, meshSettings, randomReverseEnabled, imageColourRemap, swatchMap, shapeStroke, backdropSrc, backdropSettings, blendMode, radialRepeat]);
+  const treatment = useLiveTreatment({
+    docId, effects, source: treatmentSource, workArea, scale: viewTransform.scale, background: canvasBg ?? '#ffffff',
+    enabled: !!gridComputed && artBlocks.length > 0 && (!outlineView || presenting),
+  });
+  // A document opened with treatments on waits for the first picture rather
+  // than showing the artwork untreated.
+  const [openedTreated] = useState(() => effectsActive(effects));
+  const awaitTreated = openedTreated && treatment.on && !treatment.image && !treatment.error;
+
   const editorContext = useMemo(() => ({
     mode: appMode,
     gridComputed, validCols, workArea, assetUsageCounts, imagePixels,
@@ -3614,7 +3670,7 @@ export function DocumentEditor({ mode: appMode }) {
         ? lineworkBaseFrame(lineworkSettings, gridComputed).cells : null,
     },
     fillActions,
-    colourCtx, layerActions, selectedIds, selectionActions,
+    colourCtx, layerActions, selectedIds, selectionActions, treatment,
     history: { ...historySize, jumpTo: jumpToHistory },
     actions: {
       surpriseMe,
@@ -3651,7 +3707,7 @@ export function DocumentEditor({ mode: appMode }) {
       imageProgress: null,
       canKnotworkFill: gridComputed !== null,
     },
-  }), [appMode, savePreset, applyPreset, gridComputed, validCols, workArea, assetUsageCounts, knotworkThemeColors, lineworkSettings, updateLinework, lineworkRoles, lineworkEditLayers, editLineworkLayer, lineworkPlates, reseedLinework, recolourLinework, applyLineworkPreset, surpriseLinework, fillActions, colourCtx, layerActions, selectedIds, selectionActions, historySize, jumpToHistory, surpriseMe, handleFillGaps, handleFlipH, handleFlipV, openExport, handleRandomReverse, handleRandomRerun, handleApplyExtractedToShapes, handleApplyExtractedToBg, handleApplyLayout, handleClearLayout, handleKnotworkFill, handleKnotworkRecolour, handleKnotworkSurprise, handleKnotworkCanvasBgChange, extractedPalette, imagePixels, backdropPixels, placedBlocks.length, canShapeFill]);
+  }), [treatment, appMode, savePreset, applyPreset, gridComputed, validCols, workArea, assetUsageCounts, knotworkThemeColors, lineworkSettings, updateLinework, lineworkRoles, lineworkEditLayers, editLineworkLayer, lineworkPlates, reseedLinework, recolourLinework, applyLineworkPreset, surpriseLinework, fillActions, colourCtx, layerActions, selectedIds, selectionActions, historySize, jumpToHistory, surpriseMe, handleFillGaps, handleFlipH, handleFlipV, openExport, handleRandomReverse, handleRandomRerun, handleApplyExtractedToShapes, handleApplyExtractedToBg, handleApplyLayout, handleClearLayout, handleKnotworkFill, handleKnotworkRecolour, handleKnotworkSurprise, handleKnotworkCanvasBgChange, extractedPalette, imagePixels, backdropPixels, placedBlocks.length, canShapeFill]);
 
   // The selection's colour for the control bar's Fill chip: one colour,
   // 'mixed', or null with nothing colourable selected.
@@ -3824,7 +3880,8 @@ export function DocumentEditor({ mode: appMode }) {
               imagePixels={imagePixels}
               colourRemap={imageColourRemap}
               blendMode={blendMode}
-              effects={effects}
+              treated={treatment.image}
+              awaitTreated={awaitTreated}
             />
           }
           overlay={
@@ -3861,7 +3918,7 @@ export function DocumentEditor({ mode: appMode }) {
             onContextMenu={handleOpenContextMenu}
             blendMode={blendMode}
             highlightIds={presenting ? null : layerHighlight}
-            hideImages={!(outlineView && !presenting) && (liveEffects || radial || !!backdropSettings.cutout)}
+            hideImages={!(outlineView && !presenting) && (!!treatment.image || awaitTreated || radial || !!backdropSettings.cutout)}
           />
           {!presenting && radial && !outlineView && (
             // The wedge the copies come from: edit inside it.
@@ -3930,6 +3987,7 @@ export function DocumentEditor({ mode: appMode }) {
 
       {!presenting && <Inspector mode={appMode} groups={MODE_REGISTRY[appMode].dock} />}
 
+      {exportJob && <ExportProgress job={exportJob} />}
       {showExport && (
         <ExportDialog
           onClose={() => setShowExport(false)}
@@ -3938,6 +3996,7 @@ export function DocumentEditor({ mode: appMode }) {
           hasBackdrop={!!backdropSrc}
           hasLayout={!!activeLayoutId}
           hasEffects={effectsActive(effects)}
+          fullPage={paintsPage(effects)}
           defaultScale={appMode === 'knotwork' ? 2 : 1}
         />
       )}

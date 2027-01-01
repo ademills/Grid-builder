@@ -174,7 +174,7 @@ export function createDefaultDocState() {
       cutout: false, cutoutHex: '#111111', cutoutSwatch: null,
     },
 
-    // Raster effects (Effects panel) — see effects/effectDefs.js.
+    // Treatments (Treatments panel) — see effects/effectDefs.js.
     effects: createDefaultEffects(),
 
   };

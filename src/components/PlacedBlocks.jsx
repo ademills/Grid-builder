@@ -56,7 +56,7 @@ const ContentBlock = memo(function ContentBlock({ block, box, activeTool, onSele
               </filter>
             </defs>
           )}
-          {/* ghost: live effects draw the strand on the canvas; this copy only catches clicks. */}
+          {/* ghost: live treatments draw the strand on the canvas; this copy only catches clicks. */}
           <path d={block.d} fill={block.fill} fillOpacity={ghost ? 0 : undefined} transform={vectorTransform(block, box)}
             filter={block.blur > 0 ? `url(#vblur-${block.id})` : undefined}
             style={{ pointerEvents: block.blur > 0 ? 'none' : 'fill' }} />
@@ -107,7 +107,7 @@ export const PlacedBlocks = memo(function PlacedBlocks({
   const content = useMemo(() => {
     if (!gridComputed) return [];
     return placedBlocks
-      // With live effects on, image blocks are drawn (with the effects) by ShapeCanvas.
+      // With live treatments on, ShapeCanvas draws the treated picture instead.
       .filter(b => !b.hidden && ((b.type === 'image' && !hideImages) || b.type === 'text' || b.type === 'vector'))
       .map(block => ({ block, box: blockBox(block, gridComputed) }))
       .filter(({ box }) => !visibleRect || (box.x + box.w >= visibleRect.left && box.x <= visibleRect.right

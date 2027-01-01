@@ -32,7 +32,7 @@ function describeDoc(doc) {
     cols: s.gridSettings?.cols,
     blocks: s.placedBlocks?.length ?? 0,
     activeFill: s.activeFill,
-    effects: Object.entries(s.effects ?? {}).filter(([, v]) => v?.enabled).map(([k]) => k),
+    treatments: Object.values(s.effects?.slots ?? {}).filter(Boolean),
   };
 }
 

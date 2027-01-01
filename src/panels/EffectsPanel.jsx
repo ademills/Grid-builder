@@ -1,64 +1,135 @@
-import { useDocSettings } from '../editor/EditorContext';
-import { EFFECTS, effectsActive } from '../effects/effectDefs';
-import { Toggle } from './controls';
+import { Fragment, useRef, useState } from 'react';
+import { useDocSettings, useEditor } from '../editor/EditorContext';
+import { SLOTS, STARTERS, effectsActive, paramsFor, presetOf, withPreset } from '../effects/effectDefs';
+import { FX, by } from '../treatments/engine';
+import { useTreatmentStore } from '../store/treatmentStore';
+import { Section, Toggle } from './controls';
+import { SettingsForm } from './schema';
 import styles from './Panel.module.css';
 
-const fmt = (p, v) => (p.pct ? `${Math.round(v * 100)}%` : `${Number.isInteger(v) ? v : v.toFixed(1)}${p.unit ?? ''}`);
+const THUMBS = Object.fromEntries(Object.entries(import.meta.glob('../treatments/thumbs/*.webp', { eager: true, import: 'default' }))
+  .map(([path, url]) => [path.split('/').pop().replace('.webp', ''), url]));
 
-// Raster effects (grain, halftone, riso…): shown live on the canvas and
-// applied to PNG / JPEG exports, in the order listed.
+// The engine's control lists as settings schemas (panels/schema.jsx).
+const field = ([key, label, a, b]) => {
+  if (!Array.isArray(a)) return { key, label, type: 'slider', min: a, max: b, step: 1 };
+  const short = a.length <= 3 && a.join('').length <= 18;
+  return { key, label, type: short ? 'segmented' : 'select', options: a.map(o => ({ key: o, label: o })) };
+};
+const SCHEMAS = Object.fromEntries(FX.map(f => [f.id, [{ id: f.id, fields: f.p.map(field) }]]));
+
+const LEFT_OUT = (u) => (u === 'image' ? 'photos' : u === 'text' ? 'text' : 'gradients and patterns');
+
+function Presets({ fx, setFx }) {
+  const own = useTreatmentStore(s => s.presets);
+  const { addPreset, renamePreset, deletePreset } = useTreatmentStore.getState();
+  const [renaming, setRenaming] = useState(null);
+  const thumbOf = (p) => THUMBS[p.thumb ?? SLOTS.map(s => p.slots[s.id]).find(Boolean)];
+  const apply = (p) => setFx(withPreset(fx, p));
+  const save = () => {
+    const name = prompt('Preset name', SLOTS.map(s => by[fx.slots[s.id]]?.n).filter(Boolean).join(' + '));
+    if (name?.trim()) addPreset(name.trim(), presetOf(fx));
+  };
+
+  return (
+    <Section id="treatment-presets" title="Presets">
+      <div className={styles.treatmentGrid}>
+        {[...STARTERS, ...own].map(p => (
+          <div key={p.id} className={styles.presetItem}>
+            <button className={styles.treatmentThumb} onClick={() => apply(p)} title={`Apply “${p.name}”`}>
+              <img src={thumbOf(p)} alt="" />
+            </button>
+            {renaming === p.id ? (
+              <input className={styles.hexInput} style={{ fontFamily: 'inherit', width: '100%' }} autoFocus defaultValue={p.name}
+                onBlur={e => { if (e.target.value.trim()) renamePreset(p.id, e.target.value.trim()); setRenaming(null); }}
+                onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setRenaming(null); }} />
+            ) : (
+              <span className={styles.presetName} title={p.thumb ? p.name : `${p.name} (double-click to rename)`}
+                onDoubleClick={p.thumb ? undefined : () => setRenaming(p.id)}>{p.name}</span>
+            )}
+            {!p.thumb && (
+              <button className={styles.presetDelete} title="Delete preset"
+                onClick={() => { if (confirm(`Delete the preset “${p.name}”?`)) deletePreset(p.id); }}>✕</button>
+            )}
+          </div>
+        ))}
+      </div>
+      <div className={styles.actionBtns} style={{ marginTop: 8 }}>
+        <button className={styles.actionBtn} onClick={save} disabled={!effectsActive(fx)} title="Save these treatments and their settings as a preset">
+          Save as preset…
+        </button>
+      </div>
+    </Section>
+  );
+}
+
+function Slot({ slot, fx, setFx }) {
+  const chosen = fx.slots[slot.id];
+  const controlsRef = useRef(null);
+  const choose = (id) => {
+    setFx({ slots: { ...fx.slots, [slot.id]: id } });
+    // The controls open under the thumbnail, which may be at the panel's foot.
+    requestAnimationFrame(() => controlsRef.current?.scrollIntoView({ block: 'nearest' }));
+  };
+  return (
+    <Section id={`treatment-${slot.id}`} title={chosen ? `${slot.label}: ${by[chosen].n}` : slot.label}>
+      <div className={styles.treatmentGrid}>
+        {[{ id: '', n: 'None' }, ...FX.filter(f => f.slot === slot.id)].map(f => (
+          <Fragment key={f.id}>
+            <div className={styles.presetItem}>
+              <button className={`${styles.treatmentThumb} ${chosen === f.id ? styles.treatmentThumbOn : ''}`}
+                onClick={() => choose(f.id)} aria-pressed={chosen === f.id} aria-label={f.n} title={f.n}>
+                {f.id ? <img src={THUMBS[f.id]} alt="" /> : <span aria-hidden="true">–</span>}
+              </button>
+              <span className={styles.presetName}>{f.n}</span>
+            </div>
+            {/* A full-width row under the chosen one; the grid moves the rest of its row back up beside it. */}
+            {f.id && chosen === f.id && (
+              <div ref={controlsRef} className={styles.treatmentControls} role="group" aria-label={`${f.n} settings`}>
+                <div className={styles.treatmentControlsTitle}>{f.n}</div>
+                <SettingsForm schema={SCHEMAS[chosen]} values={paramsFor(chosen, fx.params[chosen])}
+                  set={changes => setFx({ params: { ...fx.params, [chosen]: { ...paramsFor(chosen, fx.params[chosen]), ...changes } } })} />
+              </div>
+            )}
+          </Fragment>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+// Treatments: looks drawn from the artwork's own shapes, one from each slot,
+// stacked in slot order. Shown live on the canvas.
 export function EffectsPanel() {
   const [fx, setFx] = useDocSettings('effects');
-  if (!fx) return null;
-  const setEffect = (id, changes) => setFx({ [id]: { ...fx[id], ...changes } });
-  const anyOn = effectsActive(fx);
+  const { treatment, status } = useEditor();
+  if (!fx?.slots) return null;
+  const active = effectsActive(fx);
+  const leftOut = active ? [...new Set(treatment.unsupported.map(LEFT_OUT))] : [];
 
   return (
     <div className={styles.sectionContent}>
       <div className={styles.formRow}>
         <span className={styles.label}>Show on canvas</span>
-        <Toggle value={fx.preview} onChange={v => setFx({ preview: v })} title="Preview the effects while you work (they're always applied to PNG / JPEG export)" />
+        <Toggle value={fx.preview} onChange={v => setFx({ preview: v })} title="Show the treatments while you work" />
       </div>
-      <div className={styles.gridNote}>
-        Applied to PNG and JPEG exports. SVG stays vector, without effects.
-      </div>
-
-      {EFFECTS.map(e => {
-        const s = fx[e.id];
-        return (
-          <div key={e.id} className={`${styles.effectBlock} ${s.on ? styles.effectBlockOn : ''}`}>
-            <label className={styles.effectHeader}>
-              <input type="checkbox" checked={s.on} onChange={ev => setEffect(e.id, { on: ev.target.checked })} />
-              <span>{e.label}</span>
-            </label>
-            {s.on && e.params.map(p => (
-              <div key={p.key} className={styles.formRow}>
-                <span className={styles.label}>{p.label}</span>
-                {p.type === 'toggle' ? (
-                  <Toggle value={!!s[p.key]} onChange={v => setEffect(e.id, { [p.key]: v })} />
-                ) : (
-                  <div className={styles.sliderRow}>
-                    <input type="range" className={styles.slider} min={p.min} max={p.max} step={p.step}
-                      value={s[p.key]} onChange={ev => setEffect(e.id, { [p.key]: +ev.target.value })} />
-                    <span className={styles.sliderVal}>{fmt(p, s[p.key])}</span>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        );
-      })}
-
-      {anyOn && (
-        <div className={styles.fillBar} style={{ margin: '10px -12px -12px' }}>
-          <button className={styles.actionBtn} onClick={() => setFx({ seed: 1 + Math.floor(Math.random() * 9999) })}
-            title="New random pattern for grain, toner and ink texture">⟳ Reseed noise</button>
-          <button className={styles.actionBtn}
-            onClick={() => setFx(Object.fromEntries(EFFECTS.map(e => [e.id, { ...fx[e.id], on: false }])))}>
-            All off
-          </button>
+      {active && treatment.matches && (
+        <div className={styles.formRow} title="Shapes in the background colour are treated as empty space">
+          <span className={styles.label}>Ignore shapes that match the background</span>
+          <Toggle value={fx.hideMatches} onChange={v => setFx({ hideMatches: v })} />
         </div>
       )}
+      <div className={styles.actionBtns}>
+        <button className={styles.actionBtn} disabled={!active}
+          onClick={() => setFx({ slots: { S: '', P: '', C: '', W: '' } })}>Clear all</button>
+        <span className={styles.treatmentStatus} role="status">{treatment.on && treatment.busy ? 'Drawing…' : ''}</span>
+      </div>
+      {active && !status.hasBlocks && <div className={styles.gridNote}>Treatments show once there are shapes on the canvas.</div>}
+      {leftOut.length > 0 && <div className={styles.gridNote}>Treatments leave out {leftOut.join(', ').replace(/, ([^,]*)$/, ' and $1')}.</div>}
+      {active && treatment.error && <div className={styles.gridNote}>This couldn’t be drawn: {treatment.error}</div>}
+
+      <Presets fx={fx} setFx={setFx} />
+      {SLOTS.map(s => <Slot key={s.id} slot={s} fx={fx} setFx={setFx} />)}
     </div>
   );
 }

@@ -145,11 +145,11 @@ export const COMMANDS = {
   }])),
   'view.wheelZooms': { label: 'Scroll Wheel Zooms', checked: c => c.app.wheelZooms, run: c => c.app.setViewOption({ wheelZooms: !c.app.wheelZooms }) },
   'view.effects':  {
-    label: 'Show Effects on Canvas', enabled: hasDoc,
+    label: 'Show Treatments on Canvas', enabled: hasDoc,
     checked: c => !!c.activeDoc?.state.effects?.preview,
     run: c => useDocumentStore.getState().setField(c.activeDoc.id, 'effects', fx => ({ ...fx, preview: !fx.preview })),
   },
-  'window.effects': { label: 'Effects', enabled: hasDoc, run: c => c.app.showDockTab('effects', 'effects') },
+  'window.effects': { label: 'Treatments', enabled: hasDoc, run: c => c.app.showDockTab('effects', 'effects') },
   'view.clearGuides': { label: 'Clear Guides', enabled: c => c.hasDoc && !!c.cmds.hasGuides, run: c => c.cmds.clearGuides() },
   'view.overlay.thirds':  overlay('thirds', 'Rule of Thirds'),
   'view.overlay.golden':  overlay('golden', 'Golden Ratio'),

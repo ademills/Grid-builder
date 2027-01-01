@@ -1,77 +1,74 @@
-// Raster effects (7.9): a post-processing pass over the rendered artwork,
-// shown live on the canvas and applied to PNG / JPEG exports. Sizes are in
-// artboard pixels, so the look doesn't change with zoom or export scale.
-// Effects run in this fixed order (effects/effectsRenderer.js).
+import { FX, STACKS, by, def } from '../treatments/engine';
 
-export const EFFECTS = [
-  { id: 'posterise', label: 'Posterise', params: [
-    { key: 'levels', label: 'Levels', min: 2, max: 12, step: 1 },
-  ] },
-  { id: 'halftone', label: 'Halftone', params: [
-    { key: 'size', label: 'Dot spacing', min: 3, max: 60, step: 1, unit: 'px' },
-    { key: 'angle', label: 'Angle', min: 0, max: 90, step: 1, unit: '°' },
-    { key: 'mono', label: 'Black ink', type: 'toggle' },
-  ] },
-  { id: 'photocopy', label: 'Photocopy', params: [
-    { key: 'contrast', label: 'Contrast', min: 0, max: 1, step: 0.01, pct: true },
-    { key: 'toner', label: 'Toner noise', min: 0, max: 1, step: 0.01, pct: true },
-  ] },
-  { id: 'riso', label: 'Riso misregistration', params: [
-    { key: 'offset', label: 'Offset', min: 0, max: 30, step: 0.5, unit: 'px' },
-    { key: 'angle', label: 'Direction', min: 0, max: 360, step: 1, unit: '°' },
-    { key: 'texture', label: 'Ink texture', min: 0, max: 1, step: 0.01, pct: true },
-  ] },
-  { id: 'chroma', label: 'Chromatic aberration', params: [
-    { key: 'amount', label: 'Amount', min: 0, max: 40, step: 0.5, unit: 'px' },
-  ] },
-  { id: 'glow', label: 'Neon glow', params: [
-    { key: 'radius', label: 'Radius', min: 2, max: 60, step: 1, unit: 'px' },
-    { key: 'strength', label: 'Strength', min: 0, max: 2, step: 0.01, pct: true },
-    { key: 'threshold', label: 'Threshold', min: 0, max: 0.95, step: 0.01, pct: true },
-  ] },
-  { id: 'scanlines', label: 'CRT scanlines', params: [
-    { key: 'spacing', label: 'Line spacing', min: 2, max: 24, step: 0.5, unit: 'px' },
-    { key: 'intensity', label: 'Intensity', min: 0, max: 1, step: 0.01, pct: true },
-  ] },
-  { id: 'grain', label: 'Grain', params: [
-    { key: 'amount', label: 'Amount', min: 0, max: 0.6, step: 0.01, pct: true },
-    { key: 'size', label: 'Size', min: 0.5, max: 8, step: 0.1, unit: 'px' },
-  ] },
+// Static treatments (Treatments panel), kept in a document's `effects` field:
+// one at most in each of four slots, always drawn in this order. The looks
+// themselves are in treatments/engine.js.
+
+export const SLOTS = [
+  { id: 'S', label: 'Surface' },
+  { id: 'P', label: 'Print' },
+  { id: 'C', label: 'Screen' },
+  { id: 'W', label: 'Wear' },
 ];
+
+const noSlots = () => ({ S: '', P: '', C: '', W: '' });
 
 export function createDefaultEffects() {
   return {
     preview: true,
-    seed: 1,
-    posterise: { on: false, levels: 5 },
-    halftone: { on: false, size: 10, angle: 45, mono: false },
-    photocopy: { on: false, contrast: 0.6, toner: 0.35 },
-    riso: { on: false, offset: 4, angle: 30, texture: 0.4 },
-    chroma: { on: false, amount: 6 },
-    glow: { on: false, radius: 16, strength: 0.9, threshold: 0.45 },
-    scanlines: { on: false, spacing: 4, intensity: 0.35 },
-    grain: { on: false, amount: 0.15, size: 1.2 },
+    hideMatches: true, // ignore shapes that match the background
+    slots: noSlots(),
+    params: {},        // { treatment id: its settings }, remembered while it's off
   };
 }
 
-// Fills in effects / params missing from older files.
-export function mergeEffects(saved) {
-  const base = createDefaultEffects();
-  if (!saved) return base;
-  const out = { ...base, ...saved };
-  for (const e of EFFECTS) out[e.id] = { ...base[e.id], ...(saved[e.id] ?? {}) };
+// A treatment's settings with gaps and bad values filled from its defaults.
+export function paramsFor(id, saved) {
+  const out = def(id);
+  for (const [key, , a, b] of by[id].p) {
+    const v = saved?.[key];
+    if (Array.isArray(a) ? a.includes(v) : Number.isFinite(v)) out[key] = Array.isArray(a) ? v : Math.min(b, Math.max(a, v));
+  }
   return out;
 }
 
-export const effectsActive = (fx) => !!fx && EFFECTS.some(e => fx[e.id]?.on);
-
-// How far (artboard px) any effect samples away from a pixel — the overlap
-// tiles need when an export is processed in pieces.
-export function effectsReach(fx) {
-  let r = 2;
-  if (fx.glow?.on) r += fx.glow.radius;
-  if (fx.riso?.on) r += fx.riso.offset * 1.2;
-  if (fx.chroma?.on) r += fx.chroma.amount * 1.5;
-  if (fx.halftone?.on) r += fx.halftone.size;
-  return r;
+// Keeps what's valid of a saved { slots, params }.
+export function cleanStack(saved) {
+  const slots = noSlots();
+  for (const s of SLOTS) if (by[saved?.slots?.[s.id]]?.slot === s.id) slots[s.id] = saved.slots[s.id];
+  const params = {};
+  for (const { id } of FX) if (saved?.params?.[id]) params[id] = paramsFor(id, saved.params[id]);
+  return { slots, params };
 }
+
+// Settings from a file. The effects from before v1.18 (no `slots`) are dropped.
+export function mergeEffects(saved) {
+  const base = createDefaultEffects();
+  if (!saved?.slots) return base;
+  return { preview: saved.preview ?? base.preview, hideMatches: saved.hideMatches ?? base.hideMatches, ...cleanStack(saved) };
+}
+
+export const effectsActive = (fx) => !!fx?.slots && SLOTS.some(s => fx.slots[s.id]);
+
+// Treatments that paint the whole page, so there's no transparent background to keep.
+const PAINTS_PAGE = new Set(['sticker', 'wheat', 'enamel', 'riso', 'halftone', 'letter', 'xerox', 'crt', 'worn']);
+export const paintsPage = (fx) => effectsActive(fx) && SLOTS.some(s => PAINTS_PAGE.has(fx.slots[s.id]));
+
+// What the engine draws: [{ id, p }] in slot order.
+export const stackOf = (fx) => SLOTS.map(s => fx?.slots?.[s.id]).filter(Boolean).map(id => ({ id, p: paramsFor(id, fx.params?.[id]) }));
+
+// A preset is the chosen treatments and their settings, never the artwork.
+export const presetOf = (fx) => {
+  const stack = stackOf(fx);
+  return { slots: { ...noSlots(), ...fx.slots }, params: Object.fromEntries(stack.map(({ id, p }) => [id, p])) };
+};
+export const withPreset = (fx, preset) => {
+  const { slots, params } = cleanStack(preset);
+  return { ...fx, slots, params: { ...fx.params, ...params } };
+};
+
+export const STARTERS = STACKS.map((s, i) => ({
+  id: `starter-${i}`, name: s.n, thumb: `s${i}`,
+  slots: { ...noSlots(), ...Object.fromEntries(s.s.map(({ id }) => [by[id].slot, id])) },
+  params: Object.fromEntries(s.s.map(({ id, p }) => [id, paramsFor(id, p)])),
+}));

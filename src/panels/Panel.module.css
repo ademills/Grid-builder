@@ -1547,23 +1547,43 @@
   image-rendering: pixelated;
 }
 
-/* ── Effects panel ─────────────────────────────────────── */
+/* ── Treatments panel ──────────────────────────────────── */
 
-.effectBlock {
-  margin: 0 -12px;
-  padding: 0 12px;
-  border-top: 1px solid var(--chrome-border);
+.treatmentGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+  grid-auto-flow: row dense;
+  gap: 8px;
 }
-.effectBlockOn { background: rgba(255, 255, 255, 0.025); padding-bottom: 6px; }
-.effectHeader {
+
+.treatmentThumb {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 30px;
-  font-size: 12px;
+  justify-content: center;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--chrome-border);
+  border-radius: var(--r-sm);
+  background: var(--chrome-bg);
+  color: var(--chrome-text-dim);
   cursor: pointer;
-  user-select: none;
 }
+
+.treatmentThumb img { width: 100%; height: 100%; object-fit: cover; }
+.treatmentThumb:hover { border-color: var(--chrome-accent-line); }
+.treatmentThumbOn { border-color: var(--chrome-accent); box-shadow: 0 0 0 1px var(--chrome-accent); }
+/* Opens under the chosen thumbnail's row (the grid is dense, so the row stays full). */
+.treatmentControls {
+  grid-column: 1 / -1;
+  padding: 8px 10px;
+  border: 1px solid var(--chrome-accent);
+  border-radius: var(--r-sm);
+  background: var(--chrome-bg-hover);
+  scroll-margin: 8px;
+}
+.treatmentControlsTitle { margin-bottom: 4px; font-size: 11.5px; font-weight: 600; }
+.treatmentStatus { align-self: center; font-size: 11px; color: var(--chrome-text-dim); }
 
 /* The inspector layout pins the Generate buttons under its column, so
    panels drop their own. */
