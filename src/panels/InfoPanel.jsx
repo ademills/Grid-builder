@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useDocField } from '../store/useDocField';
 import { useAppStore } from '../store/appStore';
 import { useEditor } from '../editor/EditorContext';
+import { ChromeRows } from './ChromeRows';
 import { useAllAssets } from '../utils/assetRegistry';
 import { withoutNumber } from '../builtinAssets';
 import { blockSlotColours } from '../utils/blockColours';
@@ -80,6 +81,7 @@ export function InfoPanel() {
     return (
       <div className={styles.sectionContent}>
         <div className={styles.gridNote}>Select shapes to see and edit their shape, rotation, opacity and blend mode.</div>
+        <ChromeRows />
         {pointer}
       </div>
     );
@@ -231,6 +233,8 @@ export function InfoPanel() {
           </div>
         </>
       )}
+
+      <ChromeRows />
 
       {single && slots.length > 0 && (
         <div className={styles.formRow}>

@@ -1,4 +1,6 @@
 import { buildPartMap } from './partMap';
+import { readOutlines } from './outlines';
+import { needsOutlines } from './engine';
 import { createTreatmentWorker } from '../workers/treatmentClient';
 
 // Keeps a treated picture of the artwork up to date for the canvas: a small
@@ -37,16 +39,18 @@ export function createLiveTreatment(emit) {
   const drafts = createTreatmentWorker(), finals = createTreatmentWorker();
   let want = null;    // { source, workArea, side, background, hide, stack, key }, null when off
   let drawn = null;   // the `want` the picture was last made from
-  let art = null;     // { source, side, map }
+  let art = null;     // { source, side, map, svg }
   let running = false;
   let timer = 0;
   let disposed = false;
 
   const mapFor = async (w) => {
-    if (art?.source === w.source && art.side === w.side) return art.map;
-    const svg = await w.source();
-    const map = await buildPartMap(svg, { ...sizeOf(w.workArea, w.side), background: w.background });
-    art = { source: w.source, side: w.side, map };
+    const withOutlines = (map, svg) => (needsOutlines(w.stack) && !map.outlines ? { ...map, outlines: readOutlines(svg, w.background) } : map);
+    if (art?.source === w.source && art.side === w.side) return (art.map = withOutlines(art.map, art.svg));
+    const svg = art?.source === w.source ? art.svg : await w.source();
+    const known = art?.source === w.source ? { outlines: art.map.outlines } : {}; // the same at any size
+    const map = withOutlines({ ...await buildPartMap(svg, { ...sizeOf(w.workArea, w.side), background: w.background }), ...known }, svg);
+    art = { source: w.source, side: w.side, map, svg };
     if (!disposed) emit({ matches: map.art.hid.length > 0, unsupported: map.unsupported });
     return map;
   };

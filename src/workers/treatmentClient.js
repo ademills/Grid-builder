@@ -1,10 +1,13 @@
 // Main-thread side of treatmentWorker.js. One drawing at a time; cancel()
-// stops the worker mid-drawing, as the engine can't be interrupted.
+// stops the worker mid-drawing, as the engine can't be interrupted. The
+// graphics card's own are quick and slow to start up, so those are left to
+// finish and their picture is ignored.
+import { needsOutlines } from '../treatments/engine';
 
 export function createTreatmentWorker() {
   let worker = null;
   let sent = null;   // the map the worker holds
-  let job = null;    // { id, resolve, reject, onStep }
+  let job = null;    // { id, resolve, reject, onStep, quick }
   let nextId = 0;
 
   const stop = () => { worker?.terminate(); worker = null; sent = null; };
@@ -22,14 +25,14 @@ export function createTreatmentWorker() {
   };
 
   // Stops what's being drawn; its promise resolves to null.
-  const cancel = () => { if (job) { stop(); settle('resolve', null); } };
+  const cancel = () => { if (job) { if (!job.quick) stop(); settle('resolve', null); } };
 
-  const send = (message, transfer, onStep) => {
+  const send = (message, transfer, onStep, quick = false) => {
     cancel();
     if (!worker) spawn();
     const id = ++nextId;
     return new Promise((resolve, reject) => {
-      job = { id, resolve, reject, onStep };
+      job = { id, resolve, reject, onStep, quick };
       worker.postMessage({ id, ...message }, transfer ?? []);
     });
   };
@@ -42,7 +45,7 @@ export function createTreatmentWorker() {
     draw({ map, step = 1, hide, stack, transparent = false, onStep }) {
       cancel();
       const known = worker && sent === map;
-      const done = send({ map: known ? undefined : map, step, hide, stack, transparent }, null, onStep);
+      const done = send({ map: known ? undefined : map, step, hide, stack, transparent }, null, onStep, stack.length === 1 && needsOutlines(stack));
       sent = map;
       return done;
     },

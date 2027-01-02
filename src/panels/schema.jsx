@@ -1,5 +1,6 @@
 import { NumberField, Toggle, Segmented, SymmetrySelect, SeedField, Section, InfoTip, Chips } from './controls';
 import { symmetryOptions, normaliseSymmetry } from '../utils/symmetry';
+import { SwatchColourField } from './SwatchColourField';
 import { visible, changesFor, resolve } from './schemaUtils';
 import styles from './Panel.module.css';
 
@@ -12,7 +13,7 @@ import styles from './Panel.module.css';
 // section = { id, title, info?, defaultOpen?, showIf?(values, ctx), fields: [field] }
 // field = {
 //   key, label, type: 'slider' | 'number' | 'toggle' | 'segmented' | 'select'
-//                     | 'choices' | 'chips' | 'symmetry' | 'seed' | 'text'
+//                     | 'choices' | 'chips' | 'symmetry' | 'seed' | 'text' | 'colour'
 //                     | 'note' | 'custom',
 //   min, max, step, format?(v)       — slider / number
 //   options: [{ key, label }]        — segmented / select / choices (a grid
@@ -76,6 +77,9 @@ function FieldRow({ field, values, set, ctx }) {
           ))}
         </div>
       );
+      break;
+    case 'colour':
+      control = <SwatchColourField value={v} onChange={change} title={label} />;
       break;
     case 'symmetry':
       control = <SymmetrySelect value={v} keys={field.keys} onChange={change} />;

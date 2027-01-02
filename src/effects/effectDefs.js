@@ -27,7 +27,8 @@ export function paramsFor(id, saved) {
   const out = def(id);
   for (const [key, , a, b] of by[id].p) {
     const v = saved?.[key];
-    if (Array.isArray(a) ? a.includes(v) : Number.isFinite(v)) out[key] = Array.isArray(a) ? v : Math.min(b, Math.max(a, v));
+    if (a === 'colour') { if (/^#[0-9a-f]{6}$/i.test(v)) out[key] = v; }
+    else if (Array.isArray(a) ? a.includes(v) : Number.isFinite(v)) out[key] = Array.isArray(a) ? v : Math.min(b, Math.max(a, v));
   }
   return out;
 }
@@ -53,6 +54,9 @@ export const effectsActive = (fx) => !!fx?.slots && SLOTS.some(s => fx.slots[s.i
 // Treatments that paint the whole page, so there's no transparent background to keep.
 const PAINTS_PAGE = new Set(['sticker', 'wheat', 'enamel', 'riso', 'halftone', 'letter', 'xerox', 'crt', 'worn']);
 export const paintsPage = (fx) => effectsActive(fx) && SLOTS.some(s => PAINTS_PAGE.has(fx.slots[s.id]));
+
+// Whether a transparent image keeps the glow around its shapes: the chromes do, unless something's drawn over them.
+export const keepsGlow = (fx) => { const ids = SLOTS.map(s => fx?.slots?.[s.id]).filter(Boolean); return ids.length === 1 && !!by[ids[0]]?.gl; };
 
 // What the engine draws: [{ id, p }] in slot order.
 export const stackOf = (fx) => SLOTS.map(s => fx?.slots?.[s.id]).filter(Boolean).map(id => ({ id, p: paramsFor(id, fx.params?.[id]) }));

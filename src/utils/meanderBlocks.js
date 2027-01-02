@@ -61,7 +61,7 @@ export function buildMeanderBlocks(layers, gridComputed) {
 export function carryGeneratedEdits(next, prev, { keepFill, swatchMap = {}, byPosition = false }) {
   const carry = (b, old) => {
     const out = { ...b, id: old.id };
-    for (const k of ['hidden', 'locked', 'opacity', 'blendMode', 'groupId']) {
+    for (const k of ['hidden', 'locked', 'opacity', 'blendMode', 'groupId', 'chrome']) {
       if (old[k] !== undefined) out[k] = old[k];
     }
     if (old.type === 'vector' && b.type === 'vector') {

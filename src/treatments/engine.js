@@ -5,6 +5,7 @@
    y always counts from the top of the whole image. See "sections" below.
    Surface effects: (F,p) => Float32 RGB. Print, Screen and Wear effects: (rgb,F,p) => Float32 RGB. Lengths scale with F.u (1 = 1400 px long side). */
 // Written compactly as a prototype; formatting it is fine, changing the maths changes the approved look.
+import { METALS, SYNTH_COLOURS, SYNTH_PRESETS } from './synthColours';
 const Mills=(()=>{
 const {sqrt,abs,min,max,floor,ceil,log2,sin,cos,atan2,PI,exp,round,hypot,pow}=Math;
 const cl=(x,a=0,b=1)=>x<a?a:x>b?b:x, mix=(a,b,t)=>a+(b-a)*t, ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)};
@@ -137,23 +138,10 @@ function normalsIn(F,H,r,k=1){const{w,h,id}=F,{g,n}=groups(F),nx=new Float32Arra
   for(let c=1;c<=n;c++){for(let i=0;i<w*h;i++)t[i]=g[id[i]]===c?H[i]:-H[i];const b=blur(t,w,h,r);
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(g[id[i]]!==c)continue;nx[i]=(b[x?i-1:i]-b[x<w-1?i+1:i])*.5*k;ny[i]=(b[y?i-w:i]-b[y<h-1?i+w:i])*.5*k}}
   return[nx,ny]}
-S.chrome=(F,p)=>{const{w,h,y0,y1,ht,d,id,near,rgb,u,box}=F,N=w*h,o=new Float32Array(N*3),H=new Float32Array(N),V=new Float32Array(N),Q=new Float32Array(N);
-  for(let i=0;i<N;i++){const k=id[i]||near[i],bw=min(p.bevel*u,box[k][5]);H[i]=tube(d[i]/bw)*bw}
-  const[nx,ny]=normalsIn(F,H,3*u,1.1),B=rgb[0],hz=p.horizon/100;
-  const sky=[[.03,.05,.28],[.12,.34,.86],[.55,.86,1],[1,1,1]],gr=[[.10,.02,.16],[.48,.08,.42],[1,.45,.35],[1,.9,.62],[1,1,.95]];
-  const ramp=(R,t)=>{t=cl(t)*(R.length-1);const k=min(R.length-2,floor(t)),f=t-k;return[0,1,2].map(c=>mix(R[k][c],R[k+1][c],f))};const spots=new Map(),cell=14*u,g1=spill(F,6),g2=spill(F,20);
-  for(let y=y0;y<y1;y++)for(let x=0;x<w;x++){const i=(y-y0)*w+x,X=nx[i],Y=ny[i],nz=1/sqrt(1+X*X+Y*Y);
-    V[i]=.5+.5*(Y*.86+X*.5)*nz*1.12+.012*sin(x/(70*u)+y/(110*u));Q[i]=cl(-Y*nz*.75-X*nz*.35+.56*nz)}
-  const rim=min(1.3*u,2);
-  for(let y=y0;y<y1;y++)for(let x=0;x<w;x++){const i=(y-y0)*w+x,k=id[i];
-    if(!k){for(let n=0;n<3;n++)o[i*3+n]=B[n]*.8+(g1[n](x,y)*.16+g2[n](x,y)*.24)*(n===2?1.2:1);continue}
-    const v=V[i],c=mix3(ramp(sky,pow(cl(v/hz),1.25)),ramp(gr,pow(cl((v-hz)/(1-hz)),.8)),cl((v-hz)/max(1e-4,slope(V,id,i,x,y-y0,w,h)*1.2)+.5));
-    const t=p.tint/100,q=rgb[k],m=max(...q,.3),sp=pow(Q[i],22),core=ss(.965,.995,Q[i]),e=ss(0,rim,d[i]),l=lum(c);
-    for(let n=0;n<3;n++){let z=mix(c[n],mix(l*1.12*q[n]/m+pow(l,4)*.35,c[n],.25),t);o[i*3+n]=roll(z*mix(.6,1,e)+sp*.45+core*.45)}
-    if(sp>.8&&!F.play){const q=floor(y/cell)*1000+floor(x/cell),b=spots.get(q);if(!b||sp>b[2])spots.set(q,[x,y,sp])}}
-  // glints: the brightest point of some of the squares that have one, the same squares at any size
-  once(F,()=>{const pl=[];for(const[q,[x,y]]of[...spots].sort((a,b)=>rnd(a[0],3)-rnd(b[0],3))){if(pl.length>=p.glints)break;if(pl.every(b=>hypot(b[0]-x/u,b[1]-y/u)>w/u*.16))pl.push([x/u,y/u,q])}return pl})
-    .forEach(([x,y,q])=>star(o,F,round(x*u),round(y*u),(55+75*rnd(q,8))*u,1.1,[1,.96,1]));return o};
+// Drawn on the graphics card (gl/surfaces.js) from the artwork's exact outlines. The worker sets `surface`.
+let surface=null;
+S.chrome=S.synth=S.enamel=(F,p,id,transparent)=>{if(!surface)throw Error('graphics card surfaces aren\'t set up');const b=surface({id,p,w:F.w,ht:F.ht,y0:F.y0,y1:F.y1,transparent}),N=b.length/4,o=new Float32Array(N*3),alpha=transparent?new Float32Array(N):null;
+  for(let i=0;i<N;i++){put(o,i,b[i*4]/255,b[i*4+1]/255,b[i*4+2]/255);if(alpha)alpha[i]=b[i*4+3]/255}return{o,alpha}};
 
 S.airbrush=(F,p)=>{const{w,h,y0,y1,ht,d,id,rgb,u,box}=F,N=w*h,o=new Float32Array(N*3),H=new Float32Array(N),L=light(p.angle);
   for(let i=0;i<N;i++)if(id[i]){const bw=min(60*u,box[id[i]][5]);H[i]=tube(d[i]/bw)*bw}
@@ -276,18 +264,6 @@ S.wheat=(F,p)=>{const{w,h,y0,y1,ht,u,rgb,id,d}=F,N=w*h,o=new Float32Array(N*3),H
   return o};
 const mix3=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t));
 
-const MT={Gold:['#5a3208','#c98a24','#ffe08a','#fffbe6'],Nickel:['#2a2f38','#8f98a6','#e3e8ef','#ffffff'],Black:['#050506','#1b1c20','#4a4d55','#cfd3dc'],Copper:['#3e140a','#b05a35','#ffb58c','#fff0e4']};
-S.enamel=(F,p)=>{const{w,h,y0,y1,ht,d,id,u,rgb}=F,N=w*h,R=p.ridge*u/2,o=new Float32Array(N*3),H=new Float32Array(N),M=MT[p.metal].map(hex),mg=26*u,rc=60*u,bd=new Float32Array(N);
-  const met=t=>{t=cl(t)*3;const k=min(2,floor(t));return mix3(M[k],M[k+1],t-k)};
-  for(let y=y0;y<y1;y++)for(let x=0;x<w;x++){const i=(y-y0)*w+x,X=max(abs(x-w/2)-(w/2-mg-rc),0),Y=max(abs(y-ht/2)-(ht/2-mg-rc),0),e=rc-hypot(X,Y)+min(0,0);bd[i]=e;
-    const q=min(d[i],abs(e-R*2.2)<R*2.2?0:1e9),a=d[i]<R&&d[i]>=0?sqrt(1-pow(d[i]/R,2)):0,b=e>0&&e<R*4.4?sqrt(max(0,1-pow((e-R*2.2)/(R*2.2),2))):0;H[i]=e<=0?0:max(a*R*1.1,b*R*1.6)+2}
-  const[nx,ny]=normals(blur(H,w,h,min(1.1*u,max(1.5,.5*u))),w,h),pin=bd.map(v=>v>0?1:0),sb=soft(F,pin,16),lab=o.lab=new Uint16Array(N),sx=blur(F.gx,w,h,2.5*u),sy=blur(F.gy,w,h,2.5*u);
-  for(let y=y0;y<y1;y++)for(let x=0;x<w;x++){const i=(y-y0)*w+x,e=bd[i];if(e<=0){const v=(.9+(mat(x/(2*u),y/(2*u),2)-.5)*.06)*(1-.5*sb(x,y-14*u));put(o,i,v,v*.985,v*.955);continue}
-    const ed=min(d[i],e<R*4.4?0:1e9),lt=(-nx[i]*.55-ny[i]*.85);
-    const met_=ed<R+.01;lab[i]=met_?65535:id[i]+1;if(met_){const t=.42+lt*.62+.10*sin((x+y)/(70*u));const c=met(t);put(o,i,c[0],c[1],c[2]);continue}
-    const c=rgb[id[i]],q=min(d[i],e-R*4.4)-R,men=exp(-q/(5*u)),sh=ss(5*u,0,q)*cl(sy[i]*.7+sx[i]*.4)*.55,g=p.gloss/100,a=(x*.5+y)/(ht*.62),bn=ss(.10,.06,abs(a-.62))*.20+ss(.03,.01,abs(a-.82))*.14,rf=men*cl(-sy[i]*.8-sx[i]*.5)*.55,sp=(gr_(x/u/1.3,y/u/1.3)-.5)*.012;
-    for(let n=0;n<3;n++){let v=c[n]*.9+.03;v=v*(1-sh)+rf*g+bn*g*(.5+.5*(1-v))+sp;o[i*3+n]=v}}
-  return o};
 
 function lic(F,len,sc,DX,DY){const{w,h,id,y0}=F,N=w*h,o=new Float32Array(N);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,me=id[i];if(!me)continue;let s=0,c=0;for(let sg=1;sg>-2;sg-=2){let X=x,Y=y,a=DX[i]*sg,b=DY[i]*sg;for(let k=sg>0?0:1;k<len;k++){const q=(Y|0)*w+(X|0);if(X<0||Y<0||X>=w||Y>=h||id[q]!==me)break;s+=extra>1?sm(X/sc+me*31,(Y+y0)/sc)*.72+sm(X/sc*2.7+me*17,(Y+y0)/sc*2.7)*.28:sm(X/sc+me*31,(Y+y0)/sc);c++;const dt=DX[q]*a+DY[q]*b,m=dt<0?-1:1;if(abs(dt)>.2){a=DX[q]*m;b=DY[q]*m}X+=a;Y+=b}}o[i]=c?s/c:.5}return o}
 S.stitch=(F,p)=>{const{w,h,y0,y1,ht,d,id,gx,gy,u,rgb,box}=F,N=w*h,o=new Float32Array(N*3),B=rgb[0],cap=46*u,H=new Float32Array(N);
@@ -387,10 +363,11 @@ W.worn=(rgb,F,p)=>{const{w,h,y0,y1,ht,u}=F,N=w*h,o=new Float32Array(N*3),ag=p.ag
     [r,G,b].forEach((v,n)=>{v=mix(v,l,yl*.35);v=v*(1-yl*.26)+yl*[.235,.195,.13][n];v=mix(v,pp[n]+g*2,rub*.9);v*=1-st*[.45,.62,.78][n];o[i*3+n]=v*(1+lt)+g})}
   return o};
 
-// slider: [key,label,min,max,default]  choice: [key,label,[options],default]
+// slider: [key,label,min,max,default]  choice: [key,label,[options],default]  colour: [key,label,'colour',null,default]
 const KN=['knock','Bare paper background',['Yes','No'],'Yes'],ANG=(d=125)=>['angle','Light angle',0,360,d];
 const FX=[
- {id:'chrome',n:'80s Chrome',slot:'S',art:'neon',p:[['bevel','Bevel',6,70,34],['horizon','Horizon',25,75,50],['tint','Keep my colours',0,100,45],['glints','Star glints',0,12,6]]},
+ {id:'chrome',n:'80s Chrome',slot:'S',gl:true,art:'neon',p:[['bevel','Bevel',6,70,46],['horizon','Horizon height',25,75,50],['tint','Keep my colours',0,100,45],['glints','Star glints',0,12,6]]},
+ {id:'synth',n:'Synthwave Chrome',slot:'S',gl:true,art:'neon',p:[['preset','Colours',[...Object.keys(SYNTH_PRESETS),'Custom'],'Sunset'],['across','Horizon across',['Each shape','Whole page'],'Each shape'],['own','Keep my colours',0,100,0],['horizon','Horizon height',15,85,49],['wave','Wavy ridge',0,100,16],['ridge2','Second ridge',0,100,0],['bevel','Frame width',0,16,2],['depth','Side depth',0,40,5],['angle','Side direction',0,360,0],['grain','Airbrush grain',0,100,100],['flares','Flares',0,20,8],['flareSize','Flare size',20,200,59],['glowing','Glow',0,100,66],...SYNTH_COLOURS.map(([k,l])=>[k,l,'colour',null,SYNTH_PRESETS.Sunset[k]])]},
  {id:'airbrush',n:'Airbrush',slot:'S',art:'purple',p:[['spray','Spray grain',0,100,45],['high','Highlight',0,100,85],ANG(115)]},
  {id:'neon',n:'Neon Tube',slot:'S',art:'purple',p:[['width','Tube width',2,16,7],['glow','Glow',0,200,100],['unlit','Unlit tubes %',0,60,12]]},
  {id:'holo',n:'Holo Foil',slot:'S',art:'tiles',p:[['spectrum','Spectrum',10,120,50],['angle','Tilt',0,360,40],['crinkle','Crinkle',0,100,35],['tint','Keep my colours',0,100,0]]},
@@ -400,7 +377,7 @@ const FX=[
  {id:'emboss',n:'Blind Emboss',slot:'S',art:'sand',p:[['depth','Depth',1,16,6],['stock','Paper',['White','Black','Kraft','Blue'],'White'],['foil','Gold foil on',['None','Main','Second','Accent'],'None'],ANG(130)]},
  {id:'sticker',n:'Die-cut Sticker',slot:'S',art:'neon',p:[['border','White border',4,70,26],['peel','Peel',0,420,210],['finish','Finish',['Gloss','Matt','Holo'],'Gloss'],['back','Stuck to',['Orange','Concrete','Kraft','Black'],'Orange']]},
  {id:'wheat',n:'Wheatpaste',slot:'S',art:'grid',p:[['wrinkle','Wrinkles',0,100,50],['tear','Torn away',0,100,48],['wall','Wall',['Brick','Concrete','Hoarding'],'Brick']]},
- {id:'enamel',n:'Hard Enamel',slot:'S',art:'grid',p:[['metal','Metal',Object.keys(MT),'Gold'],['ridge','Ridge width',3,16,7],['gloss','Gloss',0,100,70]]},
+ {id:'enamel',n:'Hard Enamel',slot:'S',gl:true,art:'grid',p:[['metal','Metal',Object.keys(METALS),'Gold'],['ridge','Ridge width',3,16,7],['gloss','Gloss',0,100,70]]},
  {id:'stitch',n:'Stitched',slot:'S',art:'neon',p:[['type','Stitch',['Satin','Chenille','Tufted rug'],'Satin'],['density','Thread density',0,100,55],['sheen','Thread sheen',0,100,55],['fabric','Fabric',['Canvas','Felt','Denim'],'Canvas']]},
  {id:'vinyl',n:'Soft Vinyl',slot:'S',art:'ice',p:[['inflate','Inflation',20,110,62],['squash','Squash together',0,16,5],['gloss','Gloss',0,100,60]]},
  {id:'extrude',n:'Block Extrude',slot:'S',art:'retro',p:[['depth','Depth',4,160,30],['angle','Direction',0,360,315],['side','Side colour',['Own colour','Ink','White','Red','Blue'],'Own colour'],['fade','Fade out',['Off','On'],'Off'],['line','Edge line',0,5,0]]},
@@ -416,15 +393,15 @@ function render(F,stack,onStep,transparent=false,keep=null){let c=null;big=F.u>1
   let alpha=null;const edges=(o,lab)=>{if(transparent){const N=F.w*F.h;alpha=new Float32Array(N);for(let i=0;i<N;i++)alpha[i]=lab[i]?1:0}return smooth(o,lab,F.w,F.h,alpha)};
   const cut=(a,b)=>{const G=trim(F,a,b),s=(G.y0-F.y0)*F.w,e=s+G.h*F.w;c=c.slice(s*3,e*3);if(alpha)alpha=alpha.slice(s,e);F=G};
   for(const[n,{id,p}]of stack.entries()){onStep?.(id);const f=by[id],a={...def(id),...p};
-    if(f.slot==='S'){c=S[id](F,a);c=edges(c,c.lab||F.id)}else c=R[f.slot][id](c||edges(base(F),F.id),F,a);
+    if(f.gl){const s=S[id](F,a,id,transparent);c=s.o;alpha=s.alpha}else if(f.slot==='S'){c=S[id](F,a);c=edges(c,c.lab||F.id)}else c=R[f.slot][id](c||edges(base(F),F.id),F,a);
     if(keep){cut(...span(stack.slice(n+1),keep.deep,keep.from,keep.to,F.ht,F.u))}}
   c=c||edges(base(F),F.id);
   // a touch of noise when rounding to 8 bits, so dark glows don't band
   const N=F.w*F.h,o=new Uint8ClampedArray(N*4);for(let i=0,j=0,n=0;i<c.length;i+=3,j+=4,n++){const q=white[(((n/F.w|0)+F.y0)*7+(n+F.y0*F.w)*13)&(T*T-1)]-.5;o[j]=c[i]*255+q;o[j+1]=c[i+1]*255+q;o[j+2]=c[i+2]*255+q;o[j+3]=alpha?alpha[n]*255:255}return o}
 // How far from a pixel each treatment looks, in lengths (x F.u): sections overlap by the stack's total.
 // deep = the deepest any shape on the page is, so bevels needn't allow for more.
-const REACH={chrome:(p,deep)=>min(p.bevel,deep)+14,airbrush:(p,deep)=>min(60,deep)+12,neon:p=>p.width*2.6+8,holo:()=>12,nebula:()=>6,paper:p=>p.height*5.5+p.wobble+14,relief:(p,deep)=>max(min(deep,p.terrace*3.5),p.step*7)+10,emboss:p=>p.depth*2.4+18,
-  sticker:p=>p.border+45,wheat:()=>8,enamel:p=>p.ridge*3+36,stitch:(p,deep)=>p.type==='Satin'?min(20,deep)+46:76,vinyl:(p,deep)=>p.squash+min(70,deep+p.squash)+16,extrude:p=>p.depth+16,riso:p=>p.miss*1.6+5,halftone:p=>p.cell*2+4,letter:()=>14,xerox:p=>p.drag*.5+26,crt:()=>6,worn:()=>4};
+const REACH={chrome:()=>0,synth:()=>0,airbrush:(p,deep)=>min(60,deep)+12,neon:p=>p.width*2.6+8,holo:()=>12,nebula:()=>6,paper:p=>p.height*5.5+p.wobble+14,relief:(p,deep)=>max(min(deep,p.terrace*3.5),p.step*7)+10,emboss:p=>p.depth*2.4+18,
+  sticker:p=>p.border+45,wheat:()=>8,enamel:()=>0,stitch:(p,deep)=>p.type==='Satin'?min(20,deep)+46:76,vinyl:(p,deep)=>p.squash+min(70,deep+p.squash)+16,extrude:p=>p.depth+16,riso:p=>p.miss*1.6+5,halftone:p=>p.cell*2+4,letter:()=>14,xerox:p=>p.drag*.5+26,crt:()=>6,worn:()=>4};
 // The rows [a, b) a stack looks at to draw rows from to to, of an image ht tall at scale u.
 function span(stack,deep,from,to,ht,u){let a=from,b=to;for(const{id,p}of[...stack].reverse()){const q={...def(id),...p},r=ceil(REACH[id](q,deep)*u)+3;
   if(id==='crt'){const cv=q.curve/100*.22,at=(y,x)=>{const b=y/ht*2-1;return(cl(b*(1+cv*(x*x+b*b)*.5)*(1-cv*.12),-1,1)+1)/2*(ht-1)};[a,b]=[min(a,floor(min(at(a,0),at(a,1)))),max(b,ceil(max(at(b,0),at(b,1))))]} // the curved screen
@@ -443,6 +420,8 @@ const STACKS=[
  {n:'Late Transmission',art:'waves',s:[{id:'nebula',p:{palette:'Aurora'}},{id:'crt',p:{signal:45,bleed:20}}]},
  {n:'Old Varsity',art:'ribbon',s:[{id:'stitch',p:{density:70,sheen:70,fabric:'Felt'}},{id:'worn',p:{folds:'None',age:20,fade:60,rings:0}}]},
  {n:'Fly Poster',art:'opart',s:[{id:'wheat',p:{tear:60,wall:'Concrete'}},{id:'xerox',p:{gens:2,drag:40,toner:'Blue',paper:'Yellow'}}]}];
-return{FX,STACKS,by,def,build,render,span,deepest,overview,section}})();
-export const { FX, STACKS, by, def, build, render, span, deepest, overview, section } = Mills;
+const setSurface=f=>{surface=f};
+return{FX,STACKS,by,def,build,render,span,deepest,overview,section,setSurface}})();
+export const { FX, STACKS, by, def, build, render, span, deepest, overview, section, setSurface } = Mills;
+export const needsOutlines = (stack) => stack.some((s) => by[s.id].gl);
 export default Mills;

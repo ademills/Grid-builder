@@ -1,6 +1,7 @@
 import { buildPartMap, readArtwork } from './partMap';
 import { createTreatmentWorker } from '../workers/treatmentClient';
-import { by, span } from './engine';
+import { by, needsOutlines, span } from './engine';
+import { readOutlines } from './outlines';
 import { stackOf } from '../effects/effectDefs';
 
 // Draws a treated image for PNG / JPEG export, always at full size.
@@ -56,6 +57,7 @@ export function sectionsOf({ width, height }, stack, deep) {
 export function exportTreated({ svgEl, width, height, background, effects, transparent, onStep }) {
   const workers = [createTreatmentWorker()];
   const stack = stackOf(effects), hide = effects.hideMatches;
+  const outlines = needsOutlines(stack) ? readOutlines(svgEl, background) : null;
   let cancelled = false;
   const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
@@ -63,7 +65,7 @@ export function exportTreated({ svgEl, width, height, background, effects, trans
     const names = ['Reading the shapes', 'Measuring the shapes', ...stack.map(s => by[s.id].n), 'Saving'];
     const step = (n) => onStep(names[n], n / names.length);
     step(0);
-    const map = await buildPartMap(svgEl, { ...treatedSize({ width, height }), background });
+    const map = { ...await buildPartMap(svgEl, { ...treatedSize({ width, height }), background }), outlines };
     if (cancelled) return null;
     step(1);
     const result = await workers[0].draw({ map, hide, stack, transparent, onStep: (n) => step(n + 2) });
@@ -80,7 +82,7 @@ export function exportTreated({ svgEl, width, height, background, effects, trans
   const drawSections = async () => {
     onStep('Reading the shapes', 0);
     const k = OVERVIEW_SIDE / Math.max(width, height);
-    const map = await buildPartMap(svgEl, { width: Math.round(width * k), height: Math.round(height * k), background });
+    const map = { ...await buildPartMap(svgEl, { width: Math.round(width * k), height: Math.round(height * k), background }), outlines };
     if (cancelled) return null;
     const seen = await workers[0].overview({ map, hide, stack });
     if (!seen || cancelled) return null;

@@ -23,7 +23,8 @@ import { save as tauriSaveDialog } from '@tauri-apps/plugin-dialog';
 import { invoke } from '@tauri-apps/api/core';
 import { writeTextFile, writeFile } from '@tauri-apps/plugin-fs';
 import { sampledColours, blockImageColours } from './utils/imageColours';
-import { dressBlocks, refitBlocks, withShape, withArt, sizeOfFit, suits } from './shapes/blocks';
+import { dressBlocks, mergeInput, refitBlocks, withShape, withArt, sizeOfFit, suits } from './shapes/blocks';
+import { pathData, transform as transformContours } from './shapes/curves';
 import { fillsAt, kindOf } from './shapes/geometry';
 import { neckLines, neckPath } from './shapes/merge';
 import { mergeBlocks } from './workers/mergeClient';
@@ -74,7 +75,7 @@ import { colourItems as lineworkColours } from './utils/linework/colour';
 import { pathD, contoursBounds } from './utils/linework/geometry';
 import { computeLineworkMask, layerMaskSettings } from './modes/linework/masks';
 import { LINEWORK_PRESETS, mergeLineworkSettings, newPlate, fitPlates, platesFromShapes, updateLayers, refreshShapePlates } from './modes/linework/settings';
-import { effectsActive, paintsPage } from './effects/effectDefs';
+import { effectsActive, keepsGlow, paintsPage } from './effects/effectDefs';
 import { exportTreated, MAX_TREATED_SIDE } from './treatments/exportTreatment';
 import { useLiveTreatment } from './hooks/useLiveTreatment';
 import './App.css';
@@ -182,7 +183,7 @@ function buildFlatSvgElement({
   placedBlocks, workArea, gridComputed, colorMode, activePalette, activeBgColors,
   canvasBg, imagePixels, activeGradientSettings, meshSettings, randomReverseEnabled, colourRemap,
   backdropSrc, backdropSettings, blendMode, layer = 'all', includeWireframes = false, swatchMap, shapeStroke,
-  merged = null, seams = false, paletteMix = null,
+  merged = null, seams = false, paletteMix = null, looks = null,
 }) {
   // Hidden layers (Layers panel) are left out of every export.
   placedBlocks = placedBlocks.filter(b => !b.hidden);
@@ -279,7 +280,29 @@ function buildFlatSvgElement({
     el.setAttribute('data-block', String(index));
     if (block.opacity != null && block.opacity < 1) el.setAttribute('opacity', String(block.opacity));
     if (block.blendMode && block.blendMode !== 'normal') el.style.mixBlendMode = block.blendMode;
+    if (looks && block.chrome) el.setAttribute('data-look', JSON.stringify(block.chrome));
     return el;
+  };
+  // Chrome settings of a shape's own (Info panel), for treatments/outlines.js.
+  // A joined shape has no element, so this notes where its parts are. looks:
+  // the colours blocks are joined by (mergeCtx).
+  const markLooks = () => {
+    for (const block of placedBlocks) {
+      if (!block.chrome || !merged.ids.has(block.id)) continue;
+      const g = document.createElementNS(FLAT_SVG_NS, 'g');
+      g.setAttribute('data-look', JSON.stringify(block.chrome));
+      const [{ matrix, paints }] = mergeInput([block], looks);
+      paints.forEach(({ colour, contours }, i) => {
+        if (!colour || !contours.length) return;
+        const path = document.createElementNS(FLAT_SVG_NS, 'path');
+        path.setAttribute('data-mark', colour.toLowerCase());
+        if (!i) path.setAttribute('data-back', '');
+        path.setAttribute('d', pathData(transformContours(contours, matrix)));
+        path.setAttribute('transform', `translate(${exportMX} ${exportMY})`);
+        g.appendChild(path);
+      });
+      blocksGroup.appendChild(g);
+    }
   };
 
   // Shapes joined by colour (workers/mergeClient.js): a group for each colour,
@@ -535,6 +558,7 @@ function buildFlatSvgElement({
     blocksGroup.appendChild(withAppearance(g, block, index));
   });
   for (const g of Object.values(under)) if (!g.children.length) g.remove();
+  if (looks && merged) markLooks();
 
   // Cutout (7.3): the shapes become holes in a solid overlay. They move into
   // a mask (black = hole) and the shapes layer holds the masked overlay.
@@ -2523,7 +2547,7 @@ export function DocumentEditor({ mode: appMode }) {
         if (!path) return;
       }
       try {
-        const { svgEl, exportW, exportH } = buildFlatSvgElement({ ...commonBuildArgs, seams: false });
+        const { svgEl, exportW, exportH } = buildFlatSvgElement({ ...commonBuildArgs, seams: false, looks: mergeCtx });
         radialSvg(svgEl, radialRepeat, { w: exportW, h: exportH });
         const title = `Exporting ${targetW} × ${targetH} px`;
         const job = exportTreated({
@@ -3371,6 +3395,14 @@ export function DocumentEditor({ mode: appMode }) {
       paint: () => paintIds(editable(), toolOptions.paintHex),
       // Info panel edits: `changes` is merged into every editable selected block.
       setProps: (changes, opts) => updateBlocks(editable(), b => ({ ...b, ...changes }), 'Edit Properties', opts),
+      // Chrome settings of their own; undefined goes back to the treatment's.
+      // at: when, as the last one set wins where shapes are joined.
+      setChrome: (changes, opts) => updateBlocks(editable(), b => {
+        const next = { ...b }, chrome = { ...b.chrome, ...changes, at: Date.now() };
+        for (const k of Object.keys(chrome)) if (chrome[k] === undefined) delete chrome[k];
+        if (Object.keys(chrome).length > 1) next.chrome = chrome; else delete next.chrome;
+        return next;
+      }, 'Shape Chrome', opts),
       // Swap the shape, keeping position and appearance. Only blocks the
       // shape suits change; colour pins are dropped (slots differ per shape).
       setShape: (asset) => updateBlocks(editable(), b => {
@@ -3648,7 +3680,7 @@ export function DocumentEditor({ mode: appMode }) {
       merged: merging ? await mergeBlocks(artBlocks, mergeCtx) : null,
       placedBlocks: artBlocks, workArea, gridComputed, colorMode, activePalette, activeBgColors, paletteMix,
       canvasBg, imagePixels, activeGradientSettings, meshSettings, randomReverseEnabled,
-      colourRemap: imageColourRemap, swatchMap, shapeStroke, backdropSrc, backdropSettings, blendMode,
+      colourRemap: imageColourRemap, swatchMap, shapeStroke, backdropSrc, backdropSettings, blendMode, looks: mergeCtx,
     });
     return radialSvg(svgEl, radialRepeat, { w: exportW, h: exportH });
   }, [artBlocks, merging, mergeCtx, workArea, gridComputed, colorMode, activePalette, activeBgColors, paletteMix, canvasBg, imagePixels, activeGradientSettings, meshSettings, randomReverseEnabled, imageColourRemap, swatchMap, shapeStroke, backdropSrc, backdropSettings, blendMode, radialRepeat]);
@@ -3999,6 +4031,7 @@ export function DocumentEditor({ mode: appMode }) {
           hasLayout={!!activeLayoutId}
           hasEffects={effectsActive(effects)}
           fullPage={paintsPage(effects)}
+          keepsGlow={keepsGlow(effects)}
           units={units}
           defaultScale={appMode === 'knotwork' ? 2 : 1}
         />

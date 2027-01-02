@@ -8,6 +8,8 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
   },
+  // Workers load the 3D library only when a treatment needs it.
+  worker: { format: 'es' },
   envPrefix: ['VITE_', 'TAURI_'],
   build: {
     target: 'chrome105',

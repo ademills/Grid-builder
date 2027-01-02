@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { FX, STACKS, build, render, deepest, def, overview, section, span } from '../src/treatments/engine';
+import { FX, STACKS, build, render, deepest, def, needsOutlines, overview, section, setSurface, span } from '../src/treatments/engine';
 import { labelParts, labelSection } from '../src/treatments/partMap';
 import { shrinkMap } from '../src/treatments/shrinkMap';
 import { previewSide } from '../src/treatments/liveTreatment';
 import { sectionsOf, treatedSize } from '../src/treatments/exportTreatment';
-import { createDefaultEffects, effectsActive, mergeEffects, paintsPage, presetOf, stackOf, withPreset, STARTERS } from '../src/effects/effectDefs';
+import { createDefaultEffects, effectsActive, mergeEffects, keepsGlow, paintsPage, presetOf, stackOf, withPreset, STARTERS } from '../src/effects/effectDefs';
 import { parseProject, serializeProject, PROJECT_VERSION } from '../src/store/projectFormat';
 import { createDefaultDocState } from '../src/store/docDefaults';
 
@@ -21,6 +21,20 @@ function page(draw) {
 const art = () => labelParts(page((rect) => {
   rect(10, 10, 40, 20, 1); rect(60, 10, 40, 20, 1); rect(10, 50, 60, 30, 2); rect(80, 50, 20, 20, 3);
 }), W, H, COLOURS);
+
+// The chromes are drawn by the graphics card, which tests don't have. Here a
+// flat colour stands in for them, clear over the left half if asked.
+const jobs = [];
+const DRAWN = FX.filter(f => !f.gl);
+beforeEach(() => {
+  jobs.length = 0;
+  setSurface((job) => {
+    jobs.push(job);
+    const out = new Uint8ClampedArray(job.w * (job.y1 - job.y0) * 4);
+    for (let i = 0; i < out.length; i += 4) { out.set([200, 90, 40, 255], i); if (job.transparent && (i / 4) % job.w < job.w / 2) out.fill(0, i, i + 4); }
+    return out;
+  });
+});
 
 describe('labelParts', () => {
   it('numbers each separate area and lists those in the background colour', () => {
@@ -70,18 +84,30 @@ describe('treatments', () => {
   const map = art();
   const F = build(map.art, map.w, map.h, map.id, true);
   // Every setting at one end: the lowest value and first choice, or the highest and last.
-  const ends = (f, top) => Object.fromEntries(f.p.map(([key, , a, b]) => [key, Array.isArray(a) ? a.at(top ? -1 : 0) : top ? b : a]));
+  const ends = (f, top) => Object.fromEntries(f.p.map(([key, , a, b]) => [key, Array.isArray(a) ? a.at(top ? -1 : 0) : a === 'colour' ? (top ? '#ffffff' : '#000000') : top ? b : a]));
   const draws = (stack) => {
     const out = render(F, stack);
     expect(out).toHaveLength(W * H * 4);
     expect(new Set(out).size).toBeGreaterThan(2);
   };
 
-  it('has 20', () => expect(FX).toHaveLength(20));
-  it.each(FX.map(f => [f.id, f]))('%s draws at its defaults, minimum and maximum', (id, f) => {
+  it('has 21', () => expect(FX).toHaveLength(21));
+  it.each(DRAWN.map(f => [f.id, f]))('%s draws at its defaults, minimum and maximum', (id, f) => {
     for (const p of [def(id), ends(f, false), ends(f, true)]) draws([{ id, p }]);
   });
   it.each(STACKS.map(s => [s.n, s]))('%s draws', (_, s) => draws(s.s));
+  it('has the chromes and Hard Enamel drawn from outlines, with every setting filled in', () => {
+    expect(FX.filter(f => needsOutlines([{ id: f.id, p: {} }])).map(f => f.id)).toEqual(['chrome', 'synth', 'enamel']);
+    const out = render(F, [{ id: 'synth', p: { wave: 3 } }, { id: 'worn', p: {} }]);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({ id: 'synth', w: W, ht: H, y0: 0, y1: H, transparent: false });
+    expect(jobs[0].p).toEqual({ ...def('synth'), wave: 3 });
+    expect(out).toHaveLength(W * H * 4);
+  });
+  it('keeps the chromes\' own clear background', () => {
+    const out = render(F, [{ id: 'chrome', p: {} }], undefined, true);
+    expect([out[3], out[(W - 1) * 4 + 3]]).toEqual([0, 255]);
+  });
 });
 
 describe('treatment settings', () => {
@@ -104,6 +130,11 @@ describe('treatment settings', () => {
     expect(merged.params.chrome).toEqual({ ...def('chrome'), bevel: 70, tint: 10 });
     expect(merged.params.worn).toEqual(def('worn'));
     expect(merged.params.nope).toBeUndefined();
+  });
+
+  it('keeps colours through save and open, without bad values', () => {
+    const fx = { ...createDefaultEffects(), slots: { S: 'synth', P: '', C: '', W: '' }, params: { synth: { preset: 'Custom', skyTop: '#123456', ridge: 'url(x)', page: 7 } } };
+    expect(mergeEffects(JSON.parse(JSON.stringify(fx))).params.synth).toEqual({ ...def('synth'), preset: 'Custom', skyTop: '#123456' });
   });
 
   it('stacks in slot order with every setting filled in', () => {
@@ -169,6 +200,8 @@ describe('treated export', () => {
     expect(paintsPage(on({ S: 'sticker' }))).toBe(true);
     expect(paintsPage(on({ S: 'chrome', W: 'worn' }))).toBe(true);
     expect(paintsPage(on({}))).toBe(false);
+    expect(paintsPage(on({ S: 'enamel' }))).toBe(true);
+    expect([{ S: 'synth' }, { S: 'neon' }, { S: 'synth', C: 'crt' }, {}].map(s => keepsGlow(on(s)))).toEqual([true, false, false, false]);
   });
 });
 
@@ -177,7 +210,7 @@ describe('transparent treatments', () => {
     const { art: a, id } = labelParts(page((rect, data) => {
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (Math.hypot(x - 60, y - 45) < 30) data[(y * W + x) * 4] = 8;
     }), W, H, COLOURS);
-    const F = build(a, W, H, id, true), stack = [{ id: 'chrome', p: {} }];
+    const F = build(a, W, H, id, true), stack = [{ id: 'holo', p: {} }];
     const clear = render(F, stack, undefined, true), solid = render(F, stack);
     const alphas = Array.from({ length: W * H }, (_, i) => clear[i * 4 + 3]);
     expect([alphas[0], alphas[45 * W + 60]]).toEqual([0, 255]);
@@ -216,7 +249,7 @@ describe('sections', () => {
     expect(id).toEqual(whole.id.slice(y0 * big.w, (y0 + h) * big.w));
   });
 
-  it.each(FX.map(f => f.id))('%s comes out the same as in one piece', (name) => {
+  it.each(DRAWN.map(f => f.id))('%s comes out the same as in one piece', (name) => {
     const stack = [{ id: name, p: {} }];
     const one = render(build(whole.art, big.w, big.h, whole.id, true), stack);
     const plan = overview(low.art, low.w, low.h, low.id, true, stack);

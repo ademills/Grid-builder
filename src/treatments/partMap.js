@@ -45,6 +45,7 @@ export async function buildPartMap(svgEl, { width, height, background }) {
 // rows(y0, count) gives their index pixels (RGBA).
 export async function readArtwork(svgEl, { width, height, background }) {
   const svg = svgEl.cloneNode(true);
+  for (const el of [...svg.querySelectorAll('[data-mark]')]) el.remove(); // notes for outlines.js
   const bg = toHex(background.toLowerCase()) ?? '#ffffff';
   const colours = [bg];
   const unsupported = new Set();

@@ -44,7 +44,7 @@ export function ExportProgress({ job }) {
 }
 
 // File → Export As…: format, scale and the options that apply to it.
-export function ExportDialog({ onClose, onExport, workArea, hasBackdrop, hasLayout, hasEffects, fullPage, units, defaultScale = 1 }) {
+export function ExportDialog({ onClose, onExport, workArea, hasBackdrop, hasLayout, hasEffects, fullPage, keepsGlow, units, defaultScale = 1 }) {
   const [format, setFormat] = useState('svg');
   const [scale, setScale] = useState(defaultScale);
   const [customWidth, setCustomWidth] = useState(null); // as typed, or null for a scale button
@@ -274,7 +274,7 @@ export function ExportDialog({ onClose, onExport, workArea, hasBackdrop, hasLayo
           </label>
         )}
 
-        {format === 'png' && treated && (!canBeTransparent || transparent) && (
+        {format === 'png' && treated && (!canBeTransparent || (transparent && !keepsGlow)) && (
           <div className={styles.gridNote}>
             {canBeTransparent ? 'Glows and shadows outside the shapes are cut off on a transparent background.' : 'These treatments make their own background, so it can’t be transparent.'}
           </div>
