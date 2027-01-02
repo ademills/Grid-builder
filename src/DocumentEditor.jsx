@@ -65,6 +65,7 @@ import { tidySvg } from './utils/svgExport';
 import { separations as separateInks } from './utils/separations';
 import { plotterSvg } from './utils/plotter';
 import { svgLength, toArt } from './utils/units';
+import { withDpi } from './utils/printSize';
 import { radialOn, radialSvg, wedgePoints, pointsToPath } from './utils/kaleidoscope';
 import { composeLinework, lineworkGridCells, baseFrame as lineworkBaseFrame, CELL as LINEWORK_CELL, plateBoxes, plateOffsetFor } from './utils/linework/compose';
 import { hitPlate, handlesOf, snapMove, snappedOffset, resizeBox } from './utils/linework/plateDrag';
@@ -2398,6 +2399,7 @@ export function DocumentEditor({ mode: appMode }) {
     const {
       format = 'svg',
       scale = 1,
+      dpi, // print exports: saved in the file
       transparentBackground = false,
       jpegQuality = 0.92,
       photoComposite = false,
@@ -2531,7 +2533,7 @@ export function DocumentEditor({ mode: appMode }) {
         });
         const canvas = await job.promise;
         if (!canvas) { showToast('Export cancelled'); return; }
-        const blob = await canvasToBlob(canvas, mimeType, format === 'jpeg' ? jpegQuality : undefined);
+        const blob = await withDpi(await canvasToBlob(canvas, mimeType, format === 'jpeg' ? jpegQuality : undefined), dpi);
         if (path) await writeFile(path, new Uint8Array(await blob.arrayBuffer()));
         else downloadBlob(blob, filename);
         showToast(`Exported ${path ? path.split(/[\\/]/).pop() : filename}`);
@@ -2558,7 +2560,7 @@ export function DocumentEditor({ mode: appMode }) {
       try {
         await invoke('render_raster', {
           svg: new XMLSerializer().serializeToString(svgEl),
-          width: targetW, height: targetH, format, quality: Math.round(jpegQuality * 100), path,
+          width: targetW, height: targetH, format, quality: Math.round(jpegQuality * 100), path, dpi,
         });
         useAppStore.getState().showToast(`Exported ${path.split(/[\\/]/).pop()}`);
       } catch (err) {
@@ -2581,7 +2583,7 @@ export function DocumentEditor({ mode: appMode }) {
       { const vb = svgEl.getAttribute('viewBox').split(/\s+/).map(Number); radialSvg(svgEl, radialRepeat, { w: vb[2], h: vb[3] }); }
       const svgString = new XMLSerializer().serializeToString(svgEl);
       const finalCanvas = await rasterizeSvgToCanvas(svgString, targetW, targetH, supersample);
-      const blob = await canvasToBlob(finalCanvas, mimeType, format === 'jpeg' ? jpegQuality : undefined);
+      const blob = await withDpi(await canvasToBlob(finalCanvas, mimeType, format === 'jpeg' ? jpegQuality : undefined), dpi);
       if (isTauri) {
         const path = await tauriSaveDialog({
           title: 'Export Image',
@@ -3997,6 +3999,7 @@ export function DocumentEditor({ mode: appMode }) {
           hasLayout={!!activeLayoutId}
           hasEffects={effectsActive(effects)}
           fullPage={paintsPage(effects)}
+          units={units}
           defaultScale={appMode === 'knotwork' ? 2 : 1}
         />
       )}

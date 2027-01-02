@@ -15,7 +15,7 @@ const MAX_JPEG_SIDE: u32 = 16_384;
 /// Rough cap on one strip's pixel buffer.
 const STRIP_BYTES: u64 = 64 * 1024 * 1024;
 
-fn render_to_file(svg: &str, width: u32, height: u32, format: &str, quality: u8, path: &str) -> Result<(), String> {
+fn render_to_file(svg: &str, width: u32, height: u32, format: &str, quality: u8, path: &str, dpi: Option<u16>) -> Result<(), String> {
   if width == 0 || height == 0 {
     return Err("The image has no size.".into());
   }
@@ -46,6 +46,10 @@ fn render_to_file(svg: &str, width: u32, height: u32, format: &str, quality: u8,
     let mut enc = png::Encoder::new(BufWriter::new(file), width, height);
     enc.set_color(png::ColorType::Rgba);
     enc.set_depth(png::BitDepth::Eight);
+    if let Some(dpi) = dpi {
+      let per_metre = (dpi as f64 / 0.0254).round() as u32;
+      enc.set_pixel_dims(Some(png::PixelDimensions { xppu: per_metre, yppu: per_metre, unit: png::Unit::Meter }));
+    }
     let writer = enc.write_header().map_err(|e| e.to_string())?;
     png_stream = Some(writer.into_stream_writer().map_err(|e| e.to_string())?);
   }
@@ -102,7 +106,10 @@ fn render_to_file(svg: &str, width: u32, height: u32, format: &str, quality: u8,
   if let Some(stream) = png_stream {
     stream.finish().map_err(|e| e.to_string())?;
   } else {
-    let encoder = jpeg_encoder::Encoder::new_file(path, quality.clamp(1, 100)).map_err(|e| format!("Could not create {path}: {e}"))?;
+    let mut encoder = jpeg_encoder::Encoder::new_file(path, quality.clamp(1, 100)).map_err(|e| format!("Could not create {path}: {e}"))?;
+    if let Some(dpi) = dpi {
+      encoder.set_density(jpeg_encoder::Density::Inch { x: dpi, y: dpi });
+    }
     encoder
       .encode(&jpeg_buf, width as u16, height as u16, jpeg_encoder::ColorType::Rgb)
       .map_err(|e| e.to_string())?;
@@ -110,10 +117,32 @@ fn render_to_file(svg: &str, width: u32, height: u32, format: &str, quality: u8,
   Ok(())
 }
 
-/// Renders `svg` to a `width` × `height` PNG or JPEG at `path`.
+/// Renders `svg` to a `width` × `height` PNG or JPEG at `path`. `dpi`, for print,
+/// is saved in the file.
 #[tauri::command]
-pub async fn render_raster(svg: String, width: u32, height: u32, format: String, quality: u8, path: String) -> Result<(), String> {
-  tauri::async_runtime::spawn_blocking(move || render_to_file(&svg, width, height, &format, quality, &path))
+pub async fn render_raster(svg: String, width: u32, height: u32, format: String, quality: u8, path: String, dpi: Option<u16>) -> Result<(), String> {
+  tauri::async_runtime::spawn_blocking(move || render_to_file(&svg, width, height, &format, quality, &path, dpi))
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+  use super::render_to_file;
+
+  #[test]
+  fn saves_the_dpi() {
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#f00"/></svg>"##;
+    let file = |name: &str, format: &str, dpi| {
+      let path = std::env::temp_dir().join(format!("mps-dpi-{}-{name}", std::process::id()));
+      render_to_file(svg, 20, 20, format, 90, path.to_str().unwrap(), dpi).unwrap();
+      let bytes = std::fs::read(&path).unwrap();
+      std::fs::remove_file(&path).unwrap();
+      bytes
+    };
+    let has_phys = |b: &[u8]| b.windows(13).any(|w| w == b"pHYs\0\0\x2e\x23\0\0\x2e\x23\x01");
+    assert!(has_phys(&file("a.png", "png", Some(300))));
+    assert!(!has_phys(&file("b.png", "png", None)));
+    assert_eq!(file("c.jpg", "jpeg", Some(300))[13..18], [1, 1, 44, 1, 44]);
+  }
 }

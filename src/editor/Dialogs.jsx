@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { isTauri } from '../shell/fileIO';
+import { DPIS, PAPERS, formatPrinted, highestDpi, printedSize } from '../utils/printSize';
 
 // The desktop app renders PNG/JPEG in Rust, which allows far larger images
 // than the browser's canvas (16,384 px a side).
 const SCALES = isTauri ? [1, 2, 4, 8, 16] : [1, 2, 4];
 const MAX_SIDE = { png: isTauri ? 32768 : 16384, jpeg: 16384 };
-import { MAX_DRAWN_SIDE, MAX_TREATED_SIDE } from '../treatments/exportTreatment';
+import { MAX_TREATED_SIDE } from '../treatments/exportTreatment';
 import styles from '../panels/Panel.module.css';
 
 function Dialog({ title, onClose, children, width, stay = false }) {
@@ -43,10 +44,16 @@ export function ExportProgress({ job }) {
 }
 
 // File → Export As…: format, scale and the options that apply to it.
-export function ExportDialog({ onClose, onExport, workArea, hasBackdrop, hasLayout, hasEffects, fullPage, defaultScale = 1 }) {
+export function ExportDialog({ onClose, onExport, workArea, hasBackdrop, hasLayout, hasEffects, fullPage, units, defaultScale = 1 }) {
   const [format, setFormat] = useState('svg');
   const [scale, setScale] = useState(defaultScale);
   const [customWidth, setCustomWidth] = useState(null); // as typed, or null for a scale button
+  // v1.18: for screen (scale or px) or for print (paper size and DPI).
+  const [print, setPrint] = useState(false);
+  const [paper, setPaper] = useState('artboard'); // 'artboard' | 'custom' | a PAPERS key
+  const [printUnit, setPrintUnit] = useState(units === 'in' ? 'in' : 'mm');
+  const [printWidth, setPrintWidth] = useState(''); // as typed, in printUnit
+  const [dpi, setDpi] = useState(300);
   const [transparent, setTransparent] = useState(true);
   const [photoComposite, setPhotoComposite] = useState(false);
   const [jpegQuality, setJpegQuality] = useState(0.92);
@@ -62,11 +69,19 @@ export function ExportDialog({ onClose, onExport, workArea, hasBackdrop, hasLayo
   const [penWidth, setPenWidth] = useState(0.3); // mm
   const raster = format !== 'svg';
   const px = Math.round(+customWidth);
-  const validWidth = customWidth == null || px >= 1;
-  const outScale = !raster ? 1 : customWidth != null && validWidth && workArea ? px / workArea.width : scale;
+  const perInch = printUnit === 'in' ? 1 : 25.4;
+  const printed = raster && print && workArea ? printedSize(workArea, paper, +printWidth / perInch) : null;
+  const validWidth = printed ? printed.width * dpi >= 1 : customWidth == null || px >= 1;
+  const outScale = !raster ? 1 : printed ? printed.width * dpi / workArea.width : customWidth != null && validWidth && workArea ? px / workArea.width : scale;
   const treated = hasEffects && raster;
   const maxSide = treated ? MAX_TREATED_SIDE : MAX_SIDE[format];
   const tooLarge = raster && !!workArea && Math.max(workArea.width, workArea.height) * outScale > maxSide;
+  // When a print is too big, the best DPI that isn't.
+  const betterDpi = printed && tooLarge ? highestDpi(printed, maxSide) : undefined;
+  const changePrintUnit = (u) => {
+    if (u !== printUnit && +printWidth) setPrintWidth(String(+(u === 'in' ? printWidth / 25.4 : printWidth * 25.4).toFixed(u === 'in' ? 2 : 1)));
+    setPrintUnit(u);
+  };
   const scales = treated ? [1, 2, 4, 8, 16] : SCALES;
   const canBeTransparent = !treated || !fullPage;
 
@@ -85,7 +100,59 @@ export function ExportDialog({ onClose, onExport, workArea, hasBackdrop, hasLayo
           </div>
         </div>
 
-        {raster && (
+        {raster && workArea && (
+          <div className={styles.formRow}>
+            <span className={styles.label}>For</span>
+            <div className={styles.modeToggle}>
+              {[[false, 'Screen', 'Sized in pixels'], [true, 'Print', 'Sized on paper, with its DPI saved in the file']].map(([k, label, title]) => (
+                <button key={label} title={title} aria-pressed={print === k}
+                  className={`${styles.modeBtn} ${print === k ? styles.modeBtnActive : ''}`}
+                  onClick={() => setPrint(k)}
+                >{label}</button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {printed && (
+          <>
+            <label className={styles.formRow} title="Your artwork keeps its proportions and fits inside the paper size">
+              <span className={styles.label}>Print size</span>
+              <select className={styles.select} value={paper} onChange={e => {
+                if (e.target.value === 'custom' && !printWidth) setPrintWidth(String(+(printed.width * perInch).toFixed(printUnit === 'in' ? 2 : 1)));
+                setPaper(e.target.value);
+              }}>
+                <option value="artboard">Artboard size</option>
+                {PAPERS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+                <option value="custom">Custom width</option>
+              </select>
+            </label>
+            {paper === 'custom' && (
+              <div className={styles.formRow}>
+                <span className={styles.label}>Width</span>
+                <input type="number" className={styles.numberInput} min={1} step="any" aria-label={`Print width (${printUnit})`}
+                  value={printWidth} onChange={e => setPrintWidth(e.target.value)} />
+                <div className={styles.modeToggle}>
+                  {['mm', 'in'].map(u => (
+                    <button key={u} className={`${styles.modeBtn} ${printUnit === u ? styles.modeBtnActive : ''}`}
+                      onClick={() => changePrintUnit(u)}>{u}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className={styles.formRow} title="300 for prints held in the hand; 150 to 200 is usual for posters">
+              <span className={styles.label}>DPI</span>
+              <div className={styles.modeToggle}>
+                {DPIS.map(d => (
+                  <button key={d} className={`${styles.modeBtn} ${dpi === d ? styles.modeBtnActive : ''}`}
+                    onClick={() => setDpi(d)}>{d}</button>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+
+        {raster && !printed && (
           <div className={styles.formRow}>
             <span className={styles.label}>Scale</span>
             <div className={styles.modeToggle}>
@@ -99,7 +166,7 @@ export function ExportDialog({ onClose, onExport, workArea, hasBackdrop, hasLayo
           </div>
         )}
 
-        {raster && workArea && (
+        {raster && !printed && workArea && (
           <label className={styles.formRow} title="Type any width in pixels; the height follows the artboard">
             <span className={styles.label}>Width (px)</span>
             <input type="number" className={styles.numberInput} min={1} step={1}
@@ -109,7 +176,7 @@ export function ExportDialog({ onClose, onExport, workArea, hasBackdrop, hasLayo
 
         {workArea && (
           <div className={styles.gridInfo}>
-            Output size: {Math.round(workArea.width * outScale)} × {Math.round(workArea.height * outScale)} px
+            Output size: {printed && validWidth && `${formatPrinted(printed, printUnit)}, `}{Math.round(workArea.width * outScale)} × {Math.round(workArea.height * outScale)} px
             {tooLarge && (
               <span className={styles.snapNote}> — too large; {treated ? 'with treatments on, images are' : `${format.toUpperCase()} is`} limited to {maxSide.toLocaleString()} px a side</span>
             )}
@@ -118,8 +185,14 @@ export function ExportDialog({ onClose, onExport, workArea, hasBackdrop, hasLayo
 
         {hasEffects && (
           <div className={styles.gridNote}>
-            {format === 'svg' ? 'Treatments are made of pixels, so this SVG is exported without them.' : workArea && Math.max(workArea.width, workArea.height) * outScale > MAX_DRAWN_SIDE ? `Exported with your treatments, enlarged from ${MAX_DRAWN_SIDE.toLocaleString()} px.` : 'Exported with your treatments. Large images can take a few minutes.'}
+            {format === 'svg' ? 'Treatments are made of pixels, so this SVG is exported without them.' : 'Exported with your treatments. Large images can take a few minutes.'}
           </div>
+        )}
+
+        {betterDpi && (
+          <button className={styles.actionBtn} style={{ margin: '2px 0 6px' }} onClick={() => setDpi(betterDpi)}>
+            Use {betterDpi} dpi to fit
+          </button>
         )}
 
         {format === 'svg' && (
@@ -242,6 +315,7 @@ export function ExportDialog({ onClose, onExport, workArea, hasBackdrop, hasLayo
             onExport({
               format,
               scale: outScale,
+              dpi: printed ? dpi : undefined,
               transparentBackground: format === 'png' && transparent && canBeTransparent,
               jpegQuality,
               photoComposite,

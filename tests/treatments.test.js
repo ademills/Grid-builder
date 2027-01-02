@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { FX, STACKS, build, render, def } from '../src/treatments/engine';
-import { labelParts } from '../src/treatments/partMap';
+import { FX, STACKS, build, render, deepest, def, overview, section, span } from '../src/treatments/engine';
+import { labelParts, labelSection } from '../src/treatments/partMap';
 import { shrinkMap } from '../src/treatments/shrinkMap';
 import { previewSide } from '../src/treatments/liveTreatment';
-import { treatedSize } from '../src/treatments/exportTreatment';
+import { sectionsOf, treatedSize } from '../src/treatments/exportTreatment';
 import { createDefaultEffects, effectsActive, mergeEffects, paintsPage, presetOf, stackOf, withPreset, STARTERS } from '../src/effects/effectDefs';
 import { parseProject, serializeProject, PROJECT_VERSION } from '../src/store/projectFormat';
 import { createDefaultDocState } from '../src/store/docDefaults';
@@ -161,7 +161,7 @@ describe('treated export', () => {
     expect(treatedSize({ width: 595, height: 842 })).toEqual({ width: 1190, height: 1684 });
     expect(treatedSize({ width: 2380, height: 3368 })).toEqual({ width: 2968, height: 4200 });
     expect(treatedSize({ width: 4760, height: 6736 })).toEqual({ width: 4760, height: 6736 });
-    expect(treatedSize({ width: 9520, height: 13472 })).toEqual({ width: 5936, height: 8400 });
+    expect(treatedSize({ width: 9520, height: 13472 })).toEqual({ width: 9520, height: 13472 });
   });
   it('knows which treatments paint the whole page', () => {
     const on = (slots) => ({ ...createDefaultEffects(), slots: { S: '', P: '', C: '', W: '', ...slots } });
@@ -183,5 +183,47 @@ describe('transparent treatments', () => {
     expect([alphas[0], alphas[45 * W + 60]]).toEqual([0, 255]);
     expect(alphas.some(v => v > 0 && v < 255)).toBe(true);
     expect(solid.every((v, i) => i % 4 !== 3 || v === 255)).toBe(true);
+  });
+});
+
+describe('sections', () => {
+  // Two sizes of one page, as the export reads it: a small map and full-size rows.
+  const at = (k) => { const w = W * k, h = H * k, data = new Uint8ClampedArray(w * h * 4); const small = page((rect) => {
+    rect(10, 10, 40, 20, 1); rect(60, 10, 40, 20, 1); rect(10, 50, 60, 30, 2); rect(80, 50, 20, 20, 3); rect(50, 10, 10, 60, 2);
+  }); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data[(y * w + x) * 4] = small[(Math.floor(y / k) * W + Math.floor(x / k)) * 4]; return { data, w, h }; };
+  const big = at(6), whole = labelParts(big.data, big.w, big.h, COLOURS), small = at(3), low = labelParts(small.data, small.w, small.h, COLOURS);
+
+  it('cover every row once, overlapping by as far as the stack looks', () => {
+    const stack = [{ id: 'vinyl', p: {} }], { bands, k } = sectionsOf({ width: 11585, height: 16384 }, stack, 30);
+    expect(k).toBe(1);
+    expect(bands.length).toBeGreaterThan(1);
+    expect([bands[0].from, bands.at(-1).to]).toEqual([0, 16384]);
+    bands.slice(1).forEach((b, n) => { expect(b.from).toBe(bands[n].to); expect(b.from - b.y0).toBeGreaterThan(30 * 11); });
+  });
+
+  it.each(FX.map(f => f.id))('always hold the rows they draw, with %s at full strength', (id) => {
+    const p = Object.fromEntries(Object.entries(def(id)).map(([k, v]) => [k, typeof v === 'number' ? 100 : v]));
+    for (let from = 0; from < 16000; from += 400) {
+      const [y0, y1] = span([{ id, p }, { id: 'worn', p: {} }], 30, from, from + 400, 16000, 16000 / 1400);
+      expect(y0).toBeLessThanOrEqual(from);
+      expect(y1).toBeGreaterThanOrEqual(from + 400);
+    }
+  });
+
+  it('number their parts as the whole page does', () => {
+    const y0 = 90, h = 200;
+    const id = labelSection(big.data.slice(y0 * big.w * 4, (y0 + h) * big.w * 4), big.w, h, COLOURS, 30, low, { y0, ht: big.h });
+    expect(id).toEqual(whole.id.slice(y0 * big.w, (y0 + h) * big.w));
+  });
+
+  it.each(FX.map(f => f.id))('%s comes out the same as in one piece', (name) => {
+    const stack = [{ id: name, p: {} }];
+    const one = render(build(whole.art, big.w, big.h, whole.id, true), stack);
+    const plan = overview(low.art, low.w, low.h, low.id, true, stack);
+    const from = 250, to = 300, [y0, y1] = span(stack, deepest(plan), from, to, big.h, Math.max(big.w, big.h) / 1400);
+    const part = section(whole.art, big.w, y1 - y0, whole.id.slice(y0 * big.w, y1 * big.w), true, stack, plan, { y0, ht: big.h, from, to });
+    let off = 0;
+    for (let i = from * big.w * 4; i < to * big.w * 4; i++) if (Math.abs(one[i] - part[i - from * big.w * 4]) > 32) off++;
+    expect(off / ((to - from) * big.w * 4)).toBeLessThan(0.03);
   });
 });
